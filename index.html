@@ -340,6 +340,17 @@ function hYeni(){
 }
 let H=LS.get('htaslak',null);
 function hKaydetTaslak(){ LS.set('htaslak',H); }
+// Saat: klavyede iki nokta olmadığı için 1600 yazılır, 16:00 olur (930 -> 09:30, 9.30 / 9,30 / 9 30 -> 09:30)
+function hSaatYaz(v,son){
+  const t=String(v||'').trim(); if(!t) return '';
+  let s,d;
+  const m=/^(\d{1,2})\D+(\d{1,2})$/.exec(t);
+  if(m){ s=m[1]; d=m[2]; if(!son && d.length<2) return s+':'+d; }
+  else { const r=t.replace(/\D/g,'').slice(0,4); if(r.length<3) return r; if(r.length===3 && !son) return r; s=r.slice(0,r.length-2); d=r.slice(-2); }
+  if(d.length<2) d=d+'0';
+  return ('0'+s).slice(-2)+':'+d;
+}
+function hSaatGecerli(v){ const m=/^(\d{2}):(\d{2})$/.exec(String(v||'')); return !!m && +m[1]<24 && +m[2]<60; }
 function hSayi(v){ const n=parseFloat(String(v==null?'':v).replace(',','.')); return isNaN(n)?null:n; }
 function hKisalt(t){ if(!t) return ''; return t.replace(/NEHRİ/gi,'N.').replace(/NEHİR/gi,'N.').replace(/ÇAYI/gi,'Ç.').replace(/DERESİ/gi,'D.').replace(/DERE/gi,'D.').replace(/KÖPRÜSÜ/gi,'K.').replace(/KÖPRÜ/gi,'K.').replace(/BARAJI/gi,'B.'); }
 function hIstasyonAdi(st){ if(!st) return ''; let a=st.name+' ('+st.basin+')'; if(a.length>22) a=hKisalt(st.name)+' ('+hKisalt(st.basin)+')'; return a; }
@@ -367,7 +378,7 @@ function hidrologAc(){
   a.innerHTML='<button class="geri" onclick="grupSec()">‹ Geri</button>'+
   '<div class="kart"><h2>📋 Hidrolog Raporu — Ön sayfa</h2>'+
     '<label>İstasyon</label><select data-h="istasyonNo"><option value="">Seçiniz...</option>'+ist.map(s=>'<option value="'+esc(s.no)+'"'+(s.no===H.istasyonNo?' selected':'')+'>'+esc(s.no+' - '+s.name+' ('+s.basin+')')+'</option>').join('')+'</select>'+
-    '<div class="izgara"><div>'+hGiris('Ölçü tarihi','tarih',H.tarih,'type="date"')+'</div><div>'+hGiris('Başlama saati','topSaat',H.topSaat,'inputmode="numeric" placeholder="13:00"')+'</div></div>'+
+    '<div class="izgara"><div>'+hGiris('Ölçü tarihi','tarih',H.tarih,'type="date"')+'</div><div>'+hGiris('Başlama saati','topSaat',H.topSaat,'inputmode="numeric" placeholder="1300 → 13:00"')+'</div></div>'+
     '<div class="izgara"><div>'+hGiris('Eşel (H) başta — cm','h',H.h,'inputmode="numeric"')+'</div><div>'+hSecim('Başlanan sahil','sahil',H_SEC.sahil,H.sahil)+'</div></div>'+
     hGiris('Ölçüyü yapanlar','yapanlar',H.yapanlar,'placeholder="B.T, V.A"')+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+H_SEC.ekip.map(e=>'<button type="button" class="durum" style="font-size:14px;padding:7px 12px;border:0;background:#dbe7e4;color:#0f5c4f" onclick="hEkip(\''+e+'\')">+ '+e+'</button>').join('')+
@@ -393,6 +404,11 @@ function hidrologAc(){
     '<button class="btn ikincil" onclick="hTemizle()">Formu temizle (yeni rapor)</button>'+
     '<div class="bilgi" style="margin-top:8px">Yazdıklarınız telefona kendiliğinden kaydedilir; uygulama kapansa da kaybolmaz.</div><div id="hSonuc"></div></div>';
   a.querySelectorAll('[data-h]').forEach(el=>{
+    const saat=el.dataset.h==='topSaat'||el.dataset.h==='footerSaat';
+    if(saat){
+      el.addEventListener('input',()=>{ const v=hSaatYaz(el.value,false); if(v!==el.value){ el.value=v; } });
+      el.addEventListener('blur',()=>{ el.value=hSaatYaz(el.value,true); H[el.dataset.h]=el.value; hKaydetTaslak(); });
+    }
     const f=()=>{ H[el.dataset.h]=el.value; hKaydetTaslak(); if(el.dataset.h==='sahil') $('hBitisSahil').textContent=el.value==='Sol Sahil'?'Sağ Sahil':'Sol Sahil'; };
     el.addEventListener('input',f); el.addEventListener('change',f);
   });
@@ -471,8 +487,9 @@ function hGonder(){
   const hata=m=>{ $('hSonuc').innerHTML='<div class="hata">'+esc(m)+'</div>'; $('hSonuc').scrollIntoView({block:'center'}); };
   if(!H.istasyonNo) return hata('İstasyon seçin.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(H.tarih||'')) return hata('Ölçü tarihini girin.');
-  if(!/^\d{1,2}[:.]\d{2}$/.test(String(H.topSaat||'').trim())) return hata('Başlama saatini 13:00 gibi yazın.');
-  if(H.footerSaat && !/^\d{1,2}[:.]\d{2}$/.test(String(H.footerSaat).trim())) return hata('Bitiş saatini 13:30 gibi yazın.');
+  H.topSaat=hSaatYaz(H.topSaat,true); H.footerSaat=hSaatYaz(H.footerSaat,true); hKaydetTaslak();
+  if(!hSaatGecerli(H.topSaat)) return hata('Başlama saati hatalı. Örnek: 1300 yazın (13:00 olur).');
+  if(H.footerSaat && !hSaatGecerli(H.footerSaat)) return hata('Bitiş saati hatalı. Örnek: 1330 yazın (13:30 olur).');
   if(hSayi(H.h)==null) return hata('Eşel (H) değerini cm olarak girin.');
   const r=hHesap();
   if(!r.sakul) return hata('Ölçüm tablosuna en az bir şakul (derinlik) girin.');

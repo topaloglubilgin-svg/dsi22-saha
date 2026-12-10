@@ -328,7 +328,7 @@ const H_SEC={
   sahil:['Sol Sahil','Sağ Sahil'],
   mulahazat:['İç eşel dış eşel aynı','Limnigraf borusu ve etrafı temizlendi','Eşele su getirildi','Eşele insan gücüyle su getirilmesi mümkün değil','Makine çalışması gerekiyor']
 };
-const H_SATIR_SINIRI=23;   // programdaki ölçüm tablosunda 23 satır var
+const H_SATIR_SINIRI=22;   // programdaki ölçüm tablosunda 23 satır var (1 satır kıyı için ayrılır)
 function hIstasyonlar(){ const l=katalog&&katalog.hidrolog&&Array.isArray(katalog.hidrolog.istasyonlar)&&katalog.hidrolog.istasyonlar.length?katalog.hidrolog.istasyonlar:H_VARSAYILAN_IST; return l; }
 function hSaat(){ const d=new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function hBugunIso(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
@@ -470,9 +470,13 @@ function hRaporVerisi(){
   const cm=v=>{ const n=hSayi(String(v||'').replace(/cm/i,'')); return n==null?'':(Math.round(n)+' cm'); };
   const saat=v=>String(v||'').trim().replace('.',':');
   const r=hHesap(); const rows=[];
+  // Programdaki raporda ilk satır kıyıdır (genişliği 0). İlk şakul kıyı değilse başa 0 noktası eklenir,
+  // böylece ilk şakulün genişliği/alanı/akımı programda da hesaplanır.
+  const ilkKiyi=hSayi(H.sakuller[0]&&H.sakuller[0].derinlik)===0 || (!hSayi(H.sakuller[0]&&H.sakuller[0].derinlik) && !hSayi(H.sakuller[0]&&H.sakuller[0].mesafe));
+  if(!ilkKiyi) rows.push({mesafe:'0.00',genislik:'0.00',derinlik:'0.00',olcuDer:'',devir:'',hizNokta:'',hizSakul:''});
   H.sakuller.forEach((s,i)=>{
     const x=r.satirlar[i], d=hSayi(s.derinlik);
-    rows.push({mesafe:f2(s.mesafe),genislik:i===0?'0.00':(x.gen>0?x.gen.toFixed(2):''),derinlik:f2(s.derinlik),olcuDer:f2(s.olcuDer),devir:String(s.devir||'').trim(),
+    rows.push({mesafe:f2(s.mesafe),genislik:(i===0&&ilkKiyi)?'0.00':(x.gen>0?x.gen.toFixed(2):''),derinlik:f2(s.derinlik),olcuDer:f2(s.olcuDer),devir:String(s.devir||'').trim(),
       hizNokta:f3(s.hiz),hizSakul:(d&&x.v!=null)?x.v.toFixed(3):''});
     if(s.iki) rows.push({mesafe:'',genislik:'',derinlik:'',olcuDer:f2(s.olcuDer2),devir:String(s.devir2||'').trim(),hizNokta:f3(s.hiz2),hizSakul:''});
   });

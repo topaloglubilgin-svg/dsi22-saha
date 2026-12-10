@@ -1,6 +1,6 @@
 // DSİ 22 Saha — uygulama dosyalarını telefonda saklar; böylece sinyal yokken de açılır.
 // Yeni sürüm yayınlanınca SURUM değişir, eski dosyalar silinir.
-const SURUM='dsi22-saha-1.4';
+const SURUM='dsi22-saha-1.5';
 const DOSYALAR=['./','index.html','ayar.js','manifest.webmanifest','simge-192.png','simge-512.png','simge-180.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(SURUM).then(c=>c.addAll(DOSYALAR)).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==SURUM).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });

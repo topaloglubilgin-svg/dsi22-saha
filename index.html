@@ -38,7 +38,7 @@
   .geri{background:none;border:0;color:#0f5c4f;font-weight:800;font-size:15px;padding:4px 0;margin-bottom:6px}
   .durum{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}
   .d-AKTARILDI{background:#dcfce7;color:#166534} .d-BEKLIYOR{background:#e0f2fe;color:#075985}
-  .d-AY_YOK{background:#fef3c7;color:#92400e} .d-ONAY_BEKLIYOR{background:#e0f2fe;color:#075985} .d-REDDEDILDI{background:#fee2e2;color:#991b1b} .d-HATA{background:#fee2e2;color:#991b1b} .d-TELEFONDA{background:#f1f5f9;color:#334155}
+  .d-AY_YOK{background:#fef3c7;color:#92400e} .d-ONAY_BEKLIYOR{background:#e0f2fe;color:#075985} .d-REDDEDILDI{background:#fee2e2;color:#991b1b} .d-DUZELTILDI{background:#f1f5f9;color:#64748b} .d-HATA{background:#fee2e2;color:#991b1b} .d-TELEFONDA{background:#f1f5f9;color:#334155}
   .sekmeler{display:flex;gap:8px;margin-bottom:12px} .sekmeler button{flex:1;border:0;border-radius:10px;padding:11px;font-weight:800;background:#dbe7e4;color:#0f5c4f}
   .sekmeler button.aktif{background:#0f5c4f;color:#fff}
   .gizli{display:none}
@@ -63,6 +63,7 @@
   <!-- ANA -->
   <section id="anaEkran" class="gizli">
     <div id="bekleyenKutu" class="bekleyen gizli"></div>
+    <div id="anaUyari" class="bekleyen gizli" style="background:#fef2f2;border-color:#fecaca;color:#991b1b"></div>
     <div class="sekmeler">
       <button id="tYeni" class="aktif" onclick="sekme('yeni')">Yeni Ölçüm</button>
       <button id="tKayit" onclick="sekme('kayit')">Kayıtlarım</button>
@@ -112,7 +113,7 @@ async function girisYap(){
   $('gHata').classList.add('gizli');
   try{
     const r=await cagir('girisYap',$('gKullanici').value.trim(),$('gPin').value);
-    oturum={token:r.token,kullanici:r.kullanici,ad:r.ad,admin:!!r.admin}; katalog=r.katalog;
+    oturum={token:r.token,kullanici:r.kullanici,ad:r.ad,admin:!!r.admin}; katalog=r.katalog; mulineGuncelle(r.mulineler); refGuncelle(r.referans); gecmisGuncelle(r);
     LS.set('oturum',oturum); LS.set('katalog',katalog); $('gPin').value='';
     basla();
   }catch(e){
@@ -131,7 +132,7 @@ function basla(){
   goster('anaEkran');
   $('ustBilgi').textContent=oturum.ad+(katalog&&katalog.ay?' · '+katalog.ay:'');
   bekleyenGoster(); grupSec();
-  cagir('katalogAl',oturum.token).then(r=>{ katalog=r.katalog; oturum.admin=!!r.admin; LS.set('oturum',oturum); LS.set('katalog',katalog); $('ustBilgi').textContent=oturum.ad+(katalog&&katalog.ay?' · '+katalog.ay:''); })
+  cagir('katalogAl',oturum.token).then(r=>{ anaUyariGoster(r.sonEsitleme); katalog=r.katalog; mulineGuncelle(r.mulineler); refGuncelle(r.referans); gecmisGuncelle(r); oturum.admin=!!r.admin; LS.set('oturum',oturum); LS.set('katalog',katalog); $('ustBilgi').textContent=oturum.ad+(katalog&&katalog.ay?' · '+katalog.ay:''); })
     .catch(e=>{ if(oturumHatasi(e)){ alert(e.message); LS.del('oturum'); oturum=null; goster('girisEkrani'); } });
   kuyruguGonder();
 }
@@ -142,11 +143,13 @@ function sekme(ad){
 }
 function grupSec(){
   const a=$('yeniAlan');
-  const hBtn='<button class="grup" style="grid-column:1/-1;background:#0f5c4f;color:#fff;border-color:#0f5c4f" onclick="hidrologAc()">📋 Hidrolog Raporu (ön + arka sayfa)'+(H&&H.sakuller&&H.sakuller.some(s=>s.derinlik||s.hiz)?'<small style="display:block;font-weight:600;opacity:.85">Yarım kalan taslak var</small>':'')+'</button>';
+  const hBtn='<button class="grup" style="grid-column:1/-1;background:#0f5c4f;color:#fff;border-color:#0f5c4f" onclick="hidrologAc()">📋 AGİ Girişi (ön + arka sayfa)'+(H&&H.sakuller&&H.sakuller.some(s=>s.derinlik||s.hiz)?'<small style="display:block;font-weight:600;opacity:.85">Yarım kalan taslak var</small>':'')+'</button>';
   if(!katalog||!katalog.gruplar||!katalog.gruplar.length){
     a.innerHTML='<div class="kart"><div class="izgara">'+hBtn+'</div></div><div class="kart bilgi">Diğer ölçümlerin istasyon listesi henüz gelmedi. ANA bilgisayar açık ve internete bağlı olmalı; birkaç dakika sonra sayfayı yenileyin.</div>'; return;
   }
-  a.innerHTML='<div class="kart"><h2>Hangi ölçüm?</h2><div class="izgara">'+hBtn+katalog.gruplar.map((g,i)=>'<button class="grup" onclick="grupAc('+i+')">'+esc(g.ad)+'</button>').join('')+'</div></div>';
+  const oSay=olculmeyenSay();
+  const oBtn='<button class="grup" style="grid-column:1/-1;background:#fff7ed;border-color:#fdba74;color:#9a3412" onclick="olculmeyenler()">📌 Bu ay ölçülmeyenler'+(oSay?' ('+oSay+')':' — hepsi girilmiş ✓')+'</button>';
+  a.innerHTML='<div class="kart"><h2>Hangi ölçüm?</h2><div class="izgara">'+hBtn+oBtn+katalog.gruplar.map((g,i)=>'<button class="grup" onclick="grupAc('+i+')">'+esc(g.ad)+'</button>').join('')+'</div></div>';
 }
 function grupAc(i){
   const g=katalog.gruplar[i];
@@ -166,17 +169,24 @@ function istFiltre(){
 }
 function formAc(i,satir){
   const g=katalog.gruplar[i];
+  formSakul={}; formDuz=null; konumAl();
   const st=g.tur==='satir'?g.istasyonlar.find(s=>s.satir===satir):null;
   const v=g.varsayilan||{};
   const a=$('yeniAlan');
   a.innerHTML='<button class="geri" onclick="'+(g.tur==='satir'?'grupAc('+i+')':'grupSec()')+'">‹ Geri</button><div class="kart"><h2>'+esc(g.ad)+(st?' — '+esc(st.ad):'')+'</h2>'+
     g.alanlar.map(f=>{
       let val=f.tarih?bugun():(v[f.k]!=null?v[f.k]:'');
-      return '<label>'+esc(f.etiket)+'</label><input data-k="'+esc(f.k)+'" '+(f.sayi?'inputmode="decimal" data-sayi="1"':'')+' value="'+esc(val)+'">';
+      return '<label>'+esc(f.etiket)+'</label><input data-k="'+esc(f.k)+'" '+(f.sayi?'inputmode="decimal" data-sayi="1"':'')+' value="'+esc(val)+'">'+skAlanEk(i,satir,f)+gecmisDugme(i,satir,f)+(f.sayi?'<div id="gU_'+esc(f.k)+'" style="display:none;margin-top:6px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;border-radius:8px;padding:8px;font-size:13.5px;font-weight:600"></div>':'');
     }).join('')+
     sahipNotu()+
-    '<div class="bilgi" style="margin-top:8px">Ondalık için virgül kullanın (0,574). KURU, NOT, DOLU SAVAK gibi yazılar da girilebilir.</div>'+
+    '<div class="bilgi" style="margin-top:8px">Ondalık için virgül kullanın (0,574). KURU, SIZINTI, GÖLLENMEDE, NOT düğmelerle seçilebilir ya da elle yazılabilir.</div>'+
     '<button class="btn ana" onclick="kaydet('+i+','+(satir==null?'null':satir)+')">Gönder</button><div id="fSonuc"></div></div>';
+  // Şakulle ölçülen kutu elle değiştirilirse şakul bağlantısı kalkar
+  a.querySelectorAll('input[data-sayi]').forEach(el=>el.addEventListener('input',()=>{ if(formSakul[el.dataset.k]){ delete formSakul[el.dataset.k]; skRozet(el.dataset.k); } }));
+  // 1.5.4: girilen debi geçmiş ölçümlerle karşılaştırılır (kutudan çıkınca)
+  a.querySelectorAll('input[data-sayi]').forEach(el=>el.addEventListener('change',()=>gecmisGoster(i,satir,el.dataset.k)));
+  const taK=(g.alanlar.find(x=>x.tarih)||{}).k; const taEl=taK&&a.querySelector('input[data-k="'+taK+'"]');
+  if(taEl) taEl.addEventListener('change',()=>g.alanlar.filter(x=>x.sayi).forEach(x=>gecmisGoster(i,satir,x.k)));
 }
 function sahipNotu(){
   const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -246,9 +256,17 @@ function kaydet(i,satir){
   const sahip=katalog&&katalog.sahipler?katalog.sahipler[ayKey]:'';
   const onayaGidecek = !!(sahip && sahip!==oturum.kullanici && !oturum.admin);
   if(onayaGidecek && !confirm(AYLAR[+tm[2]-1]+' '+tm[3]+' ayı '+sahip+' kullanıcısına ait.\nÖlçümünüz '+sahip+' onaylayınca programa yazılacak. Gönderilsin mi?')) return;
+  g.alanlar.filter(f=>f.sayi&&alanlar[f.k]).forEach(f=>{ const gm=gecmisUyari(g,satir,f.k,alanlar[f.k],tarih||bugun()); if(gm) uyarilar.push(f.etiket+': '+gm); });
   if(uyarilar.length && !confirm('Kontrol edin:\n\n'+uyarilar.join('\n')+'\n\nYine de gönderilsin mi?')) return;
   const kayit={istemciId:Date.now().toString(36)+Math.random().toString(36).slice(2,10),grup:g.key,grupAdi:g.ad,satir:satir,
     istasyon:satir!=null?(g.istasyonlar.find(s=>s.satir===satir)||{}).ad:'',alanlar,tarih:tarih||bugun(),zaman:new Date().toISOString()};
+  // Şakulle ölçülen alanlar kayıtla birlikte gider; taslakları silinir
+  const sk={}; Object.keys(formSakul).forEach(k=>{ const x=formSakul[k]; if(alanlar[k]===x.ozet.debi){ sk[k]={etiket:x.etiket,yapanlar:x.yapanlar,rows:x.rows,ozet:x.ozet}; LS.set(x.taslakKey,null); } });
+  if(Object.keys(sk).length) kayit.sakul=sk;
+  const kn=konumEk(); if(kn) kayit.konum=kn;
+  gonderildiEkle(g.key,satir,ayKey);
+  if(formDuz){ kayit.duzeltme=formDuz.istemciId; kayit.duzeltmeNedeni=(($('duzNeden')||{}).value||'').trim(); formDuz=null; }
+  formSakul={};
   kuyruk.push(kayit); LS.set('kuyruk',kuyruk); bekleyenGoster();
   $('fSonuc').innerHTML='<div class="ok">Telefona kaydedildi, gönderiliyor...</div>';
   kuyruguGonder().then(()=>{
@@ -271,7 +289,7 @@ async function kuyruguGonder(){
       const hid=kuyruk[0].tur==='hidrolog';
       const parca=kuyruk.filter(x=>(x.tur==='hidrolog')===hid).slice(0,hid?5:50);
       if(hid) await cagir('hidrologGonder',oturum.token,parca.map(x=>({istemciId:x.istemciId,veri:x.veri,debi:x.debi})));
-      else await cagir('gonder',oturum.token,parca.map(x=>({istemciId:x.istemciId,grup:x.grup,satir:x.satir,alanlar:x.alanlar,tarih:x.tarih})));
+      else await cagir('gonder',oturum.token,parca.map(x=>({istemciId:x.istemciId,grup:x.grup,satir:x.satir,alanlar:x.alanlar,tarih:x.tarih,sakul:x.sakul||null,konum:x.konum||null,duzeltme:x.duzeltme||null,duzeltmeNedeni:x.duzeltmeNedeni||''})));
       const ids=parca.map(x=>x.istemciId);
       kuyruk=LS.get('kuyruk',kuyruk).filter(x=>ids.indexOf(x.istemciId)<0); LS.set('kuyruk',kuyruk);
       LS.set('sonGonderim',new Date().toISOString());
@@ -303,9 +321,11 @@ async function kayitlariGoster(){
   a.innerHTML='<div class="kart bilgi">Yükleniyor...</div>';
   let uzak=[];
   try{ uzak=await cagir('kayitlarim',oturum.token); }catch(e){ if(!agHatasi(e)) a.innerHTML='<div class="hata">'+esc(e.message)+'</div>'; }
-  const liste=yerel.concat(uzak);
-  const ad={AKTARILDI:'Programa aktarıldı',BEKLIYOR:'ANA bilgisayar bekleniyor',AY_YOK:'Ay programda açılınca aktarılacak',HATA:'Hata',TELEFONDA:'Telefonda',ONAY_BEKLIYOR:'Onay bekliyor',REDDEDILDI:'Reddedildi'};
-  a.innerHTML=liste.length?liste.map(r=>'<div class="kart" style="padding:12px"><span class="durum d-'+esc(r.durum)+'">'+esc(ad[r.durum]||r.durum)+'</span> <b>'+esc(r.grupAdi)+'</b>'+(r.istasyon?' — '+esc(r.istasyon):'')+
+  cagir('katalogAl',oturum.token).then(r=>anaUyariGoster(r.sonEsitleme)).catch(()=>{});
+  const liste=yerel.concat(uzak); sonKayitlar=liste;
+  const ad={AKTARILDI:'Programa aktarıldı',BEKLIYOR:'ANA bilgisayar bekleniyor',AY_YOK:'Ay programda açılınca aktarılacak',HATA:'Hata',TELEFONDA:'Telefonda',ONAY_BEKLIYOR:'Onay bekliyor',REDDEDILDI:'Reddedildi',DUZELTILDI:'Düzeltildi'};
+  a.innerHTML=liste.length?liste.map((r,i)=>'<div class="kart" style="padding:12px">'+
+    (r.durum==='AKTARILDI'&&r.grup&&r.istemciId&&r.grupAdi!=='Hidrolog Raporu'?'<button type="button" onclick="duzeltAc('+i+')" style="float:right;border:0;background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 10px;font-weight:800">✏️ Düzelt</button>':'')+'<span class="durum d-'+esc(r.durum)+'">'+esc(ad[r.durum]||r.durum)+'</span> <b>'+esc(grupGoster(r.grupAdi))+'</b>'+(r.istasyon?' — '+esc(r.istasyon):'')+
     '<div class="bilgi" style="margin-top:6px">'+Object.keys(r.alanlar||{}).filter(k=>r.alanlar[k]).map(k=>esc(etiket(r.grupAdi,k))+': <b>'+esc(r.alanlar[k])+'</b>').join(' · ')+'</div>'+
     (r.aciklama&&(r.durum!=='AKTARILDI'||/^Onaylayan/.test(r.aciklama))?'<div class="bilgi" style="color:'+(r.durum==='AKTARILDI'?'#166534':r.durum==='ONAY_BEKLIYOR'?'#075985':'#991b1b')+'">'+esc(r.aciklama)+'</div>':'')+'</div>').join('')
     :'<div class="kart bilgi">Henüz kayıt yok.</div>';
@@ -326,7 +346,7 @@ const H_SEC={
   havaDurumu:['Açık','Kapalı','Yağışlı'],
   kontrol:['Yatak','Eşik'],
   sahil:['Sol Sahil','Sağ Sahil'],
-  mulahazat:['İç eşel dış eşel aynı','Limnigraf borusu ve etrafı temizlendi','Eşele su getirildi','Eşele insan gücüyle su getirilmesi mümkün değil','Makine çalışması gerekiyor']
+  mulahazat:['İç eşel dış eşel aynı','Limnigraf borusu ve etrafı temizlendi','Eşele su getirildi','Eşele insan gücüyle su getirilmesi mümkün değil','Makine çalışması gerekiyor','Yatak kuru']
 };
 const H_SATIR_SINIRI=22;   // programdaki ölçüm tablosunda 23 satır var (1 satır kıyı için ayrılır)
 function hIstasyonlar(){ const l=katalog&&katalog.hidrolog&&Array.isArray(katalog.hidrolog.istasyonlar)&&katalog.hidrolog.istasyonlar.length?katalog.hidrolog.istasyonlar:H_VARSAYILAN_IST; return l; }
@@ -335,7 +355,7 @@ function hBugunIso(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.get
 function hYeni(){
   const ekip=(katalog&&katalog.hidrolog&&katalog.hidrolog.sonEkip)||'';
   return {istasyonNo:'',tarih:hBugunIso(),topSaat:hSaat(),footerSaat:'',h:'',hSon:'',sahil:'Sol Sahil',yapanlar:ekip,olcuNo:'',hesaplayan:'',kontrolEden:'',
-    metod:'% 60',olcumSekli:'sapla',eselMesafe:'',eselYeri:'altında',olcuKalitesi:'iyi (% 5)',kesitVaziyeti:'Çakıllı',digerleri:'Su berrak',havaDurumu:'Açık',kontrol:'Yatak',mulahazat:'',
+    metod:'% 60',olcumSekli:'sapla',eselMesafe:'',eselYeri:'altında',olcuKalitesi:'iyi (% 5)',kesitVaziyeti:'Çakıllı',digerleri:'Su berrak',havaDurumu:'Açık',kontrol:'Yatak',mulahazat:'',muline:mulVarsayilanId(),
     sakuller:[{mesafe:'',derinlik:'',olcuDer:'',devir:'',hiz:'',iki:false,olcuDer2:'',devir2:'',hiz2:'',ortElle:''}]};
 }
 let H=LS.get('htaslak',null);
@@ -371,12 +391,14 @@ function hHesap(){
 function hSecim(ad,alan,liste,deger){ return '<label>'+esc(ad)+'</label><select data-h="'+alan+'">'+liste.map(x=>'<option'+(x===deger?' selected':'')+' value="'+esc(x)+'">'+esc(x||'Seçiniz...')+'</option>').join('')+'</select>'; }
 function hGiris(ad,alan,deger,ek){ return '<label>'+esc(ad)+'</label><input data-h="'+alan+'" value="'+esc(deger==null?'':deger)+'" '+(ek||'')+'>'; }
 function hidrologAc(){
+  konumAl();
   if(!H) { H=hYeni(); hKaydetTaslak(); }
+  H.muline=mulId(H.muline);
   const ist=hIstasyonlar();
   const a=$('yeniAlan');
   const sayiEk='inputmode="decimal" autocomplete="off"';
   a.innerHTML='<button class="geri" onclick="grupSec()">‹ Geri</button>'+
-  '<div class="kart"><h2>📋 Hidrolog Raporu — Ön sayfa</h2>'+
+  '<div class="kart"><h2>📋 AGİ Girişi — Ön sayfa</h2>'+
     '<label>İstasyon</label><select data-h="istasyonNo"><option value="">Seçiniz...</option>'+ist.map(s=>'<option value="'+esc(s.no)+'"'+(s.no===H.istasyonNo?' selected':'')+'>'+esc(s.no+' - '+s.name+' ('+s.basin+')')+'</option>').join('')+'</select>'+
     '<div class="izgara"><div>'+hGiris('Ölçü tarihi','tarih',H.tarih,'type="date"')+'</div><div>'+hGiris('Başlama saati','topSaat',H.topSaat,'inputmode="numeric" placeholder="1300 → 13:00"')+'</div></div>'+
     '<div class="izgara"><div>'+hGiris('Eşel (H) başta — cm','h',H.h,'inputmode="numeric"')+'</div><div>'+hSecim('Başlanan sahil','sahil',H_SEC.sahil,H.sahil)+'</div></div>'+
@@ -393,14 +415,15 @@ function hidrologAc(){
     '<select onchange="hMulahazat(this)" style="margin-top:6px;font-size:14px"><option value="">+ Hazır not ekle...</option>'+H_SEC.mulahazat.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+
   '</div>'+
   '<div class="kart"><h2>Arka sayfa — Ölçüm tablosu</h2>'+
-    '<div class="bilgi" style="margin-bottom:8px">Her şakul için başlangıca uzaklığı, derinliği ve hızı girin. Genişlik, alan ve akım kendiliğinden hesaplanır. İlk şakul kıyı (0,00) olabilir; son şakul karşı kıyı (derinlik 0).</div>'+
+    '<div id="hMuline">'+mulSecim(H.muline,'onchange="hMulineSec(this.value)"')+'</div>'+
+    '<div class="bilgi" style="margin:8px 0">Her şakul için başlangıca uzaklığı, derinliği ve hızı (OSS ise devri) girin. Genişlik, alan ve akım kendiliğinden hesaplanır. İlk şakul kıyı (0,00) olabilir; son şakul karşı kıyı (derinlik 0).</div>'+
     '<div id="hSakuller"></div>'+
     '<button class="btn ikincil" onclick="hSakulEkle()">+ Şakul ekle</button>'+
     '<div class="izgara" style="margin-top:6px"><div>'+hGiris('Bitiş saati','footerSaat',H.footerSaat,'inputmode="numeric" placeholder="'+esc(H.topSaat||'13:30')+'"')+'</div><div>'+hGiris('Eşel (H) sonda — cm','hSon',H.hSon,'inputmode="numeric" placeholder="'+esc(H.h||'')+'"')+'</div></div>'+
     '<div class="bilgi" style="margin-top:6px">Bitiş sahili: <b id="hBitisSahil">'+(H.sahil==='Sol Sahil'?'Sağ Sahil':'Sol Sahil')+'</b> (başlanan sahilin karşısı)</div>'+
   '</div>'+
   '<div class="kart" id="hOzet"></div>'+
-  '<div class="kart"><button class="btn ana" onclick="hGonder()">Raporu Gönder</button>'+
+  '<div class="kart"><button class="btn ikincil" onclick="hOnizle()" style="background:#e0f2fe;color:#075985;font-weight:800">👁 Raporu önizle (ön + arka sayfa)</button><button class="btn ana" onclick="hGonder()">Raporu Gönder</button>'+
     '<button class="btn ikincil" onclick="hTemizle()">Formu temizle (yeni rapor)</button>'+
     '<div class="bilgi" style="margin-top:8px">Yazdıklarınız telefona kendiliğinden kaydedilir; uygulama kapansa da kaybolmaz.</div><div id="hSonuc"></div></div>';
   a.querySelectorAll('[data-h]').forEach(el=>{
@@ -409,7 +432,7 @@ function hidrologAc(){
       el.addEventListener('input',()=>{ const v=hSaatYaz(el.value,false); if(v!==el.value){ el.value=v; } });
       el.addEventListener('blur',()=>{ el.value=hSaatYaz(el.value,true); H[el.dataset.h]=el.value; hKaydetTaslak(); });
     }
-    const f=()=>{ H[el.dataset.h]=el.value; hKaydetTaslak(); if(el.dataset.h==='sahil') $('hBitisSahil').textContent=el.value==='Sol Sahil'?'Sağ Sahil':'Sol Sahil'; };
+    const f=()=>{ H[el.dataset.h]=el.value; hKaydetTaslak(); if(/^(istasyonNo|h|hSon)$/.test(el.dataset.h)) hOzetCiz(); if(el.dataset.h==='sahil') $('hBitisSahil').textContent=el.value==='Sol Sahil'?'Sağ Sahil':'Sol Sahil'; };
     el.addEventListener('input',f); el.addEventListener('change',f);
   });
   hSakulCiz(); hOzetCiz();
@@ -419,7 +442,7 @@ function hEkip(e){ const el=document.querySelector('[data-h="yapanlar"]'); if(e=
 function hMulahazat(sel){ if(!sel.value) return; const el=document.querySelector('[data-h="mulahazat"]'); const t=sel.value.toLocaleUpperCase('tr-TR'); el.value=el.value.trim()?el.value.trim()+' '+t:t; H.mulahazat=el.value; hKaydetTaslak(); sel.selectedIndex=0; }
 function hSakulCiz(){
   const k=$('hSakuller'); if(!k) return;
-  const r=hHesap(), se='inputmode="decimal" autocomplete="off"';
+  const r=hHesap(), se='inputmode="decimal" autocomplete="off"', oss=mulDevir(H.muline);
   k.innerHTML=H.sakuller.map((s,i)=>{
     const x=r.satirlar[i];
     const g=(ad,alan,ek)=>'<div><label style="margin-top:4px">'+ad+'</label><input data-s="'+i+'" data-a="'+alan+'" value="'+esc(s[alan])+'" '+(ek||se)+'></div>';
@@ -427,26 +450,51 @@ function hSakulCiz(){
       '<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#0f5c4f">'+(i+1)+'. şakul</b>'+
       (H.sakuller.length>1?'<button type="button" onclick="hSakulSil('+i+')" style="border:0;background:#fee2e2;color:#991b1b;border-radius:8px;padding:5px 10px;font-weight:700">Sil</button>':'')+'</div>'+
       '<div class="izgara">'+g('Başlangıca uzaklık (m)','mesafe')+g('Derinlik (m)','derinlik')+'</div>'+
-      '<div class="izgara">'+g('Ölçü derinliği (m)','olcuDer')+g('Devir','devir','inputmode="numeric" autocomplete="off"')+'</div>'+
-      '<div class="izgara">'+g('Hız (m/sn)','hiz')+'<div><label style="margin-top:4px">&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0 0"><input type="checkbox" style="width:22px;height:22px" '+(s.iki?'checked':'')+' onchange="hIkiNokta('+i+',this.checked)"> 2. nokta var</label></div></div>'+
-      (s.iki?'<div class="izgara">'+g('2. ölçü derinliği (m)','olcuDer2')+g('2. devir','devir2','inputmode="numeric" autocomplete="off"')+'</div><div class="izgara">'+g('2. hız (m/sn)','hiz2')+'<div></div></div>':'')+
+      (oss?'<div class="izgara">'+g('Ölçü derinliği (m)','olcuDer')+g('Devir','devir','inputmode="numeric" autocomplete="off"')+'</div>'
+          +'<div class="izgara">'+g('Hız (abaktan)','hiz','readonly tabindex="-1" style="background:#eef2f7;color:#0f5c4f;font-weight:700"')+'<div>'
+          :'<div class="izgara">'+g('Ölçü derinliği (m)','olcuDer')+'<div></div></div><div class="izgara">'+g('Hız (m/sn)','hiz')+'<div>')+'<label style="margin-top:4px">&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0 0"><input type="checkbox" style="width:22px;height:22px" '+(s.iki?'checked':'')+' id="hIkiK'+i+'" onchange="hIkiNokta('+i+',this.checked)"> 2. nokta</label></div></div>'+
+      (oss?'<div class="hata" id="hDH'+i+'" style="display:none;margin-top:4px"></div>':'')+
+      '<div class="bilgi" id="hIkiB'+i+'" style="color:#075985;margin-top:2px;display:'+(hSayi(s.derinlik)>=0.4?'':'none')+'">Derinlik 0,40 ve üzeri: 2 noktadan ölçülür (ölçü derinlikleri 0,2 ve 0,8 × derinlik).</div>'+
+      '<div id="hIki'+i+'" style="display:'+(s.iki?'':'none')+'">'+(oss
+        ?'<div class="izgara">'+g('2. ölçü derinliği (m)','olcuDer2')+g('2. devir','devir2','inputmode="numeric" autocomplete="off"')+'</div><div class="izgara">'+g('2. hız (abaktan)','hiz2','readonly tabindex="-1" style="background:#eef2f7;color:#0f5c4f;font-weight:700"')+'<div></div></div><div class="hata" id="hDH2'+i+'" style="display:none;margin-top:4px"></div>'
+        :'<div class="izgara">'+g('2. ölçü derinliği (m)','olcuDer2')+'<div></div></div><div class="izgara">'+g('2. hız (m/sn)','hiz2')+'<div></div></div>')+'</div>'+
       '<div class="izgara">'+g('Şakulde ort. hız (boşsa otomatik)','ortElle','inputmode="decimal" autocomplete="off" placeholder="'+(x.v!=null&&hSayi(s.ortElle)==null?x.v.toFixed(3).replace('.',','):'')+'"')+
         '<div class="bilgi" style="padding-top:26px" id="hSonucS'+i+'">'+hSatirOzet(x)+'</div></div>'+
     '</div>';
   }).join('');
+  // Derinlik kuralı: kutudan çıkınca uygulanır (yazarken ekran yenilenmesin)
+  k.querySelectorAll('input[data-a="derinlik"]').forEach(el=>el.addEventListener('change',()=>hDerinlikKurali(+el.dataset.s)));
   k.querySelectorAll('input[data-s]').forEach(el=>el.addEventListener('input',()=>{
-    H.sakuller[+el.dataset.s][el.dataset.a]=el.value; hKaydetTaslak();
+    H.sakuller[+el.dataset.s][el.dataset.a]=el.value;
+    if(el.dataset.a==='devir'||el.dataset.a==='devir2') hDevirUygula(+el.dataset.s);
+    hKaydetTaslak();
+    if(el.dataset.a==='olcuDer'||el.dataset.a==='olcuDer2') H.sakuller[+el.dataset.s].otoOlcu=false;
     const r2=hHesap(); r2.satirlar.forEach((x,i)=>{ const e=$('hSonucS'+i); if(e) e.innerHTML=hSatirOzet(x);
       const oe=document.querySelector('input[data-s="'+i+'"][data-a="ortElle"]'); if(oe) oe.placeholder=(x.v!=null&&hSayi(H.sakuller[i].ortElle)==null)?x.v.toFixed(3).replace('.',','):''; });
     hOzetCiz();
   }));
+  if(oss) H.sakuller.forEach((s,i)=>hDevirUygula(i));
+}
+// OSS: devirden hızı abaktan bul, hız kutusuna yaz; abak dışındaysa kırmızı uyarı
+function hDevirUygula(i){
+  if(!mulDevir(H.muline)) return;
+  const s=H.sakuller[i]; if(!s) return;
+  [['devir','hiz','hDH'],['devir2','hiz2','hDH2']].forEach(([da,ha,hid])=>{
+    const x=mulDevirHiz(H.muline,s[da]); s[ha]=x.hiz!=null?mulH4(x.hiz):'';
+    const inp=document.querySelector('#hSakuller input[data-s="'+i+'"][data-a="'+ha+'"]'); if(inp) inp.value=s[ha];
+    const u=$(hid+i); if(u){ u.style.display=x.hata?'':'none'; u.textContent=x.hata?('⚠ '+x.hata):''; }
+  });
+}
+function hMulineSec(v){
+  H.muline=mulId(v);
+  hKaydetTaslak(); $('hMuline').innerHTML=mulSecim(H.muline,'onchange="hMulineSec(this.value)"'); hSakulCiz(); hOzetCiz();
 }
 function hSatirOzet(x){ const f=(n,h)=>n.toFixed(h).replace('.',','); return 'Genişlik '+f(x.gen>0?x.gen:0,2)+' m<br>Alan '+f(x.alan,3)+' m²<br>Akım <b>'+f(x.akim,3)+'</b>'; }
 function hOzetCiz(){
   const e=$('hOzet'); if(!e) return; const r=hHesap(); const f=(n,h)=>n.toFixed(h).replace('.',',');
   e.innerHTML='<h2>Sonuç</h2><div class="izgara bilgi" style="font-size:15px"><div>Genişlik: <b>'+f(r.topGen,2)+' m</b></div><div>Kesit alanı: <b>'+f(r.topAlan,3)+' m²</b></div>'+
     '<div>Ortalama hız: <b>'+f(r.ortHiz,3)+' m/sn</b></div><div>Şakul adedi: <b>'+r.sakul+'</b></div></div>'+
-    '<div style="font-size:20px;margin-top:10px">Debi: <b style="color:#0f5c4f">'+f(r.topAkim,3)+' m³/sn</b></div>';
+    '<div style="font-size:20px;margin-top:10px">Debi: <b style="color:#0f5c4f">'+f(r.topAkim,3)+' m³/sn</b></div>'+egriOzet();
 }
 function hSakulEkle(){
   const satir=H.sakuller.reduce((n,s)=>n+(s.iki?2:1),0);
@@ -458,6 +506,37 @@ function hSakulEkle(){
   const ins=document.querySelectorAll('#hSakuller input[data-a="derinlik"]'); if(ins.length) ins[ins.length-1].focus();
 }
 function hSakulSil(i){ if(!confirm((i+1)+'. şakul silinsin mi?')) return; H.sakuller.splice(i,1); hKaydetTaslak(); hSakulCiz(); hOzetCiz(); }
+// 1.5.3: Derinlik 0,40 m ve üzeri → 2 nokta (0,2d ve 0,8d); altı → tek nokta (0,4d). DEB örnekleriyle aynı.
+function hDerinlikKurali(i){
+  const s=H.sakuller[i]; if(!s) return;
+  const d=hSayi(s.derinlik); if(d==null||d<=0) return;
+  const f=v=>v.toFixed(2).replace('.',',');
+  const oto=s.otoOlcu!==false;
+  if(d>=0.4-1e-9){
+    if(!s.iki){
+      const satir=H.sakuller.reduce((n,x)=>n+(x.iki?2:1),0);
+      if(satir>=H_SATIR_SINIRI){ alert('Derinlik 0,40 ve üzeri 2 nokta ister ama tablo dolu ('+H_SATIR_SINIRI+' satır).'); }
+      else s.iki=true;
+    }
+    if(oto||!s.olcuDer){ s.olcuDer=f(0.2*d); }
+    if(oto||!s.olcuDer2){ s.olcuDer2=f(0.8*d); }
+  }else{
+    s.iki=false;
+    if(oto||!s.olcuDer){ s.olcuDer=f(0.4*d); }
+  }
+  s.otoOlcu=oto;
+  hKaydetTaslak();
+  // Ekranı baştan çizmeden güncelle (dokunulan kutu kaybolmasın)
+  const q=a=>document.querySelector('#hSakuller input[data-s="'+i+'"][data-a="'+a+'"]');
+  if(q('olcuDer')) q('olcuDer').value=s.olcuDer||'';
+  if(q('olcuDer2')) q('olcuDer2').value=s.olcuDer2||'';
+  const blok=$('hIki'+i), kutu=$('hIkiK'+i), bilgi=$('hIkiB'+i);
+  if(blok) blok.style.display=s.iki?'':'none';
+  if(kutu) kutu.checked=!!s.iki;
+  if(bilgi) bilgi.style.display=d>=0.4-1e-9?'':'none';
+  const r2=hHesap(); r2.satirlar.forEach((x,j)=>{ const e=$('hSonucS'+j); if(e) e.innerHTML=hSatirOzet(x); });
+  hOzetCiz();
+}
 function hIkiNokta(i,v){
   if(v){ const satir=H.sakuller.reduce((n,s)=>n+(s.iki?2:1),0); if(satir>=H_SATIR_SINIRI){ alert('Tablo dolu ('+H_SATIR_SINIRI+' satır).'); hSakulCiz(); return; } }
   H.sakuller[i].iki=v; hKaydetTaslak(); hSakulCiz(); hOzetCiz();
@@ -470,6 +549,7 @@ function hRaporVerisi(){
   const cm=v=>{ const n=hSayi(String(v||'').replace(/cm/i,'')); return n==null?'':(Math.round(n)+' cm'); };
   const saat=v=>String(v||'').trim().replace('.',':');
   const r=hHesap(); const rows=[];
+  const hz=v=>{ const n=hSayi(v); return n==null?'':n.toFixed(mulDevir(H.muline)?4:3); };   // OSS: basılı abak değeri (4 hane)
   // Programdaki raporda ilk satır kıyıdır (genişliği 0). İlk şakul kıyı değilse başa 0 noktası eklenir,
   // böylece ilk şakulün genişliği/alanı/akımı programda da hesaplanır.
   const ilkKiyi=hSayi(H.sakuller[0]&&H.sakuller[0].derinlik)===0 || (!hSayi(H.sakuller[0]&&H.sakuller[0].derinlik) && !hSayi(H.sakuller[0]&&H.sakuller[0].mesafe));
@@ -477,15 +557,15 @@ function hRaporVerisi(){
   H.sakuller.forEach((s,i)=>{
     const x=r.satirlar[i], d=hSayi(s.derinlik);
     rows.push({mesafe:f2(s.mesafe),genislik:(i===0&&ilkKiyi)?'0.00':(x.gen>0?x.gen.toFixed(2):''),derinlik:f2(s.derinlik),olcuDer:f2(s.olcuDer),devir:String(s.devir||'').trim(),
-      hizNokta:f3(s.hiz),hizSakul:(d&&x.v!=null)?x.v.toFixed(3):''});
-    if(s.iki) rows.push({mesafe:'',genislik:'',derinlik:'',olcuDer:f2(s.olcuDer2),devir:String(s.devir2||'').trim(),hizNokta:f3(s.hiz2),hizSakul:''});
+      hizNokta:hz(s.hiz),hizSakul:(d&&x.v!=null)?x.v.toFixed(3):''});
+    if(s.iki) rows.push({mesafe:'',genislik:'',derinlik:'',olcuDer:f2(s.olcuDer2),devir:String(s.devir2||'').trim(),hizNokta:hz(s.hiz2),hizSakul:''});
   });
   const top=saat(H.topSaat), son=saat(H.footerSaat)||top;
   return {olcuNo:String(H.olcuNo||'').trim(),hesaplayan:H.hesaplayan,kontrolEden:H.kontrolEden,istasyonAdi:hIstasyonAdi(st),yapanlar:String(H.yapanlar||'').trim(),
     istasyonNo:H.istasyonNo,tarih:H.tarih,metod:H.metod,eselMesafe:String(H.eselMesafe||'').trim(),eselYeri:H.eselYeri,olcumSekli:H.olcumSekli,olcuKalitesi:H.olcuKalitesi,
     kesitVaziyeti:H.kesitVaziyeti,havaDurumu:H.havaDurumu,digerleri:H.digerleri,kontrol:H.kontrol,topSaat:top,footerSaat:son,footerEselZaman1:top,footerEselZaman2:son,
     hValue:cm(H.h),bottomHValue:cm(H.hSon)||cm(H.h),sahil:H.sahil,footerSahil:H.sahil==='Sol Sahil'?'Sağ Sahil':'Sol Sahil',
-    mulahazat1:String(H.mulahazat||'').trim().toLocaleUpperCase('tr-TR'),rows};
+    mulahazat1:String(H.mulahazat||'').trim().toLocaleUpperCase('tr-TR'),muline:mulAd(H.muline),rows};
 }
 function hGonder(){
   const hata=m=>{ $('hSonuc').innerHTML='<div class="hata">'+esc(m)+'</div>'; $('hSonuc').scrollIntoView({block:'center'}); };
@@ -499,12 +579,14 @@ function hGonder(){
   if(!r.sakul) return hata('Ölçüm tablosuna en az bir şakul (derinlik) girin.');
   const uyar=[];
   let onceki=-Infinity; H.sakuller.forEach((s,i)=>{ const m=hSayi(s.mesafe); if(m==null && hSayi(s.derinlik)) uyar.push((i+1)+'. şakulde başlangıca uzaklık boş.'); if(m!=null){ if(m<=onceki) uyar.push((i+1)+'. şakulün uzaklığı öncekinden büyük değil.'); onceki=m; }
-    const d=hSayi(s.derinlik), v=hOrtHiz(s); if(d && v==null) uyar.push((i+1)+'. şakulde hız yok.'); if(v!=null && v>5) uyar.push((i+1)+'. şakulde hız '+v+' m/sn çok büyük.'); if(d!=null && d>10) uyar.push((i+1)+'. şakulde derinlik '+d+' m çok büyük.'); });
+    const d=hSayi(s.derinlik), v=hOrtHiz(s); if(d && v==null) uyar.push((i+1)+'. şakulde hız yok.');
+    if(mulDevir(H.muline)){ const a=mulDevirHiz(H.muline,s.devir), b=s.iki?mulDevirHiz(H.muline,s.devir2):{bos:true}; if(a.hata) uyar.push((i+1)+'. şakul: '+a.hata+'.'); if(b.hata) uyar.push((i+1)+'. şakul 2. nokta: '+b.hata+'.'); }
+    if(d>=0.4 && hSayi(s.hiz2)==null) uyar.push((i+1)+'. şakul derinliği '+String(s.derinlik)+' m: 0,40 ve üzeri 2 noktadan ölçülür, 2. '+(mulDevir(H.muline)?'devir':'hız')+' yok.'); if(v!=null && v>5) uyar.push((i+1)+'. şakulde hız '+v+' m/sn çok büyük.'); if(d!=null && d>10) uyar.push((i+1)+'. şakulde derinlik '+d+' m çok büyük.'); });
   if(r.topAkim>50) uyar.push('Debi '+r.topAkim.toFixed(3)+' m³/sn çok büyük görünüyor.');
   const f=(n,h)=>n.toFixed(h).replace('.',',');
   const st=hIstasyonlar().find(s=>s.no===H.istasyonNo)||{};
   if(!confirm((uyar.length?'Kontrol edin:\n'+uyar.join('\n')+'\n\n':'')+st.no+' '+(st.name||'')+'\n'+H.tarih.split('-').reverse().join('.')+' '+H.topSaat+'\nDebi: '+f(r.topAkim,3)+' m³/sn · '+r.sakul+' şakul\n\nRapor gönderilsin mi?')) return;
-  const veri=hRaporVerisi();
+  const veri=hRaporVerisi(); const hk=konumEk(); if(hk) veri.konum=hk;
   const kayit={tur:'hidrolog',istemciId:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),veri,debi:f(r.topAkim,3),
     grupAdi:'Hidrolog Raporu',istasyon:st.no+' '+(st.name||''),alanlar:{debi:f(r.topAkim,3),tarih:H.tarih.split('-').reverse().join('.')},tarih:H.tarih.split('-').reverse().join('.'),zaman:new Date().toISOString()};
   kuyruk.push(kayit); LS.set('kuyruk',kuyruk);
@@ -516,9 +598,444 @@ function hGonder(){
   kuyruguGonder().then(()=>{
     const bekliyor=kuyruk.some(x=>x.istemciId===kayit.istemciId); const el=$('hSonuc2'); if(!el) return;
     el.innerHTML=(bekliyor?'<div class="bekleyen">Sinyal yok — rapor telefonda saklandı. İnternet gelince kendiliğinden gönderilecek.</div>'
-      :'<div class="ok">✓ Gönderildi. ANA bilgisayar birkaç dakika içinde Hidrolog Rapor listesine ekleyecek ("Kayıtlarım"da görürsünüz).</div>')+
-      '<button class="btn ikincil" onclick="hidrologAc()">Yeni hidrolog raporu</button><button class="btn ikincil" onclick="grupSec()">Ana menü</button>';
+      :'<div class="ok">✓ Gönderildi. ANA bilgisayar birkaç dakika içinde AGİ Girişi listesine ekleyecek ("Kayıtlarım"da görürsünüz).</div>')+
+      '<button class="btn ikincil" onclick="hidrologAc()">Yeni AGİ girişi</button><button class="btn ikincil" onclick="grupSec()">Ana menü</button>';
   });
+}
+
+// ===================== ŞAKULLE ÖLÇÜM (her debi kutusu için) =====================
+// Debi kutusunun altındaki "📏 Şakulle ölç" ile açılır. Mesafe başlangıçtan toplam yazılır (1 → 1,80 → 2,50);
+// genişlik farktan, alan = genişlik × derinlik, akım = alan × hız. "Debiyi yaz" ile sonuç kutuya yazılır ve
+// şakul tablosu ölçümle birlikte gönderilir (programda "Şakul Ölçümleri" sekmesine tarihe göre kaydedilir).
+const NOT_SECENEKLERI=['KURU','SIZINTI','GÖLLENMEDE','NOT'];
+let formSakul={};          // {alanKey: {...}} — açık formdaki şakullü alanlar
+let skAcik=null;           // {grupIdx, satir, k, etiket, taslakKey, S}
+function skUygun(f){ return !!(f && f.sayi && (/m³|m3|debi/i.test(f.etiket||'') || f.k==='debi')); }
+function skTaslakKey(g,satir,k){ return 'sk|'+g.key+'|'+(satir==null?'-':satir)+'|'+k; }
+function skBos(){ return {mesafe:'',derinlik:'',devir:'',hiz:'',iki:false,devir2:'',hiz2:''}; }
+function skNot(k,deger){
+  const el=document.querySelector('#yeniAlan input[data-k="'+k+'"]'); if(!el) return;
+  if(deger==='NOT'){ const v=el.value.trim(); el.value=v&&!/(^|\/)NOT\d*$/i.test(v)?v+'/NOT':(v||'NOT'); }
+  else el.value=deger;
+  delete formSakul[k]; skRozet(k);
+  const u=$('gU_'+k); if(u) u.style.display='none';
+}
+function skRozet(k){
+  const r=document.getElementById('skRozet_'+k); if(!r) return;
+  const x=formSakul[k];
+  r.innerHTML=x?'<span style="display:inline-block;background:#e0f2f1;color:#0f5c4f;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;margin-top:6px">📏 Şakulle ölçüldü: '+x.ozet.sakulAdedi+' şakul · debi '+esc(x.ozet.debi)+(x.ozet.muline?' · '+esc(x.ozet.muline):'')+'</span>':'';
+}
+function skAlanEk(gi,satir,f){
+  if(!skUygun(f)) return '';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+
+    NOT_SECENEKLERI.map(n=>'<button type="button" onclick="skNot(\''+f.k+'\',\''+n+'\')" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:7px 10px;font-size:13px;font-weight:700;color:#334155">'+n+'</button>').join('')+
+    '<button type="button" onclick="skAc('+gi+','+(satir==null?'null':satir)+',\''+f.k+'\')" style="border:0;background:#0f5c4f;color:#fff;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:800">📏 Şakulle ölç</button>'+
+    '</div><div id="skRozet_'+esc(f.k)+'"></div>';
+}
+function skHesap(S){
+  let onceki=0, topGen=0, topAlan=0, topAkim=0, sakul=0; const satirlar=[];
+  S.sakuller.forEach(s=>{
+    const m=hSayi(s.mesafe), d=hSayi(s.derinlik);
+    const a=hSayi(s.hiz), b=s.iki?hSayi(s.hiz2):null;
+    const v=(a!=null&&b!=null)?(a+b)/2:(a!=null?a:b);
+    const gen=m!=null?m-onceki:0; if(m!=null) onceki=m;
+    const alan=(gen>0&&d)?gen*d:0, akim=alan*(v||0);
+    if(d) sakul++;
+    topGen+=gen>0?gen:0; topAlan+=alan; topAkim+=akim;
+    satirlar.push({gen,alan,akim,v});
+  });
+  return {satirlar,topGen,topAlan,topAkim,sakul,ortHiz:topAlan?topAkim/topAlan:0};
+}
+function skAc(gi,satir,k){
+  const g=katalog.gruplar[gi], f=g.alanlar.find(x=>x.k===k);
+  const st=g.tur==='satir'?g.istasyonlar.find(s=>s.satir===satir):null;
+  const tk=skTaslakKey(g,satir,k);
+  let S=LS.get(tk,null);
+  if(!S||!Array.isArray(S.sakuller)){
+    const yapanEl=document.querySelector('#yeniAlan input[data-k="yapan"]');
+    S={yapanlar:(yapanEl&&yapanEl.value)||LS.get('skSonEkip',''),muline:mulVarsayilanId(),sakuller:[{mesafe:'0',derinlik:'0',hiz:'',iki:false,hiz2:''},skBos()]};
+  }
+  S.muline=mulId(S.muline);
+  skAcik={gi,satir,k,etiket:f.etiket,taslakKey:tk,S,baslik:g.ad+(st?' — '+st.ad:'')};
+  let o=document.getElementById('skPanel');
+  if(!o){ o=document.createElement('div'); o.id='skPanel'; document.body.appendChild(o); }
+  o.style.cssText='position:fixed;inset:0;z-index:50;background:#edf2f4;overflow:auto;padding:12px 12px 90px';
+  o.innerHTML='<button class="geri" onclick="skKapat()">‹ Forma dön</button>'+
+    '<div class="kart"><h2>📏 Şakulle ölçüm</h2><div class="bilgi"><b>'+esc(skAcik.baslik)+'</b><br>'+esc(f.etiket)+'</div>'+
+    '<label>Ölçüyü yapanlar</label><input id="skYapan" value="'+esc(S.yapanlar||'')+'" placeholder="B.T, V.A">'+
+    '<div id="skMuline">'+mulSecim(S.muline,'onchange="skMulineSec(this.value)"')+'</div>'+
+    '<div class="bilgi" style="margin-top:8px">Uzaklığı <b>başlangıçtan toplam</b> yazın: 1 → 1,80 → 2,50 (genişlik farktan hesaplanır, 1,80 yazınca 0,80 eklenir). İlk satır kıyı (0). Son satır karşı kıyı: derinlik 0.</div></div>'+
+    '<div class="kart"><div id="skListe"></div><button class="btn ikincil" onclick="skEkle()">+ Şakul ekle</button></div>'+
+    '<div class="kart" id="skOzet"></div>'+
+    '<div class="kart"><button class="btn ana" onclick="skYaz()">Debiyi kutuya yaz</button>'+
+    '<button class="btn ikincil" onclick="skSifirla()">Şakulleri temizle</button></div>';
+  $('skYapan').addEventListener('input',e=>{ S.yapanlar=e.target.value; skKaydet(); });
+  skCiz(); window.scrollTo(0,0); o.scrollTop=0;
+}
+function skKaydet(){ if(skAcik) LS.set(skAcik.taslakKey,skAcik.S); }
+function skCiz(){
+  const S=skAcik.S, r=skHesap(S), se='inputmode="decimal" autocomplete="off"', f=(n,h)=>n.toFixed(h).replace('.',','), oss=mulDevir(S.muline);
+  const ro='readonly tabindex="-1" style="background:#eef2f7;color:#0f5c4f;font-weight:700"', ni='inputmode="numeric" autocomplete="off"';
+  $('skListe').innerHTML=S.sakuller.map((s,i)=>{
+    const x=r.satirlar[i];
+    const g=(ad,alan,ek)=>'<div><label style="margin-top:4px">'+ad+'</label><input data-si="'+i+'" data-sa="'+alan+'" value="'+esc(s[alan]==null?'':s[alan])+'" '+(ek||se)+'></div>';
+    return '<div style="border:1px solid #cfe3dd;border-radius:12px;padding:10px;margin-bottom:10px;background:#f8fbfa">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#0f5c4f">'+(i===0?'Kıyı / ':'')+(i+1)+'. şakul</b>'+
+      (S.sakuller.length>1?'<button type="button" onclick="skSil('+i+')" style="border:0;background:#fee2e2;color:#991b1b;border-radius:8px;padding:5px 10px;font-weight:700">Sil</button>':'')+'</div>'+
+      '<div class="izgara">'+g('Başlangıca uzaklık (m)','mesafe')+g('Derinlik (m)','derinlik')+'</div>'+
+      (oss?'<div class="izgara">'+g('Devir','devir',ni)+g('Hız (abaktan)','hiz',ro)+'</div><div class="hata" id="skDH'+i+'" style="display:none;margin-top:4px"></div>':'')+
+      '<div class="izgara">'+(oss?'<div></div>':g('Hız (m/sn)','hiz'))+'<div><label style="margin-top:4px">&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0 0"><input type="checkbox" style="width:22px;height:22px" '+(s.iki?'checked':'')+' id="skIkiK'+i+'" onchange="skIki('+i+',this.checked)"> 2. nokta</label></div></div>'+
+      '<div id="skIki'+i+'" style="display:'+(s.iki?'':'none')+'">'+(oss
+        ?'<div class="izgara">'+g('2. devir','devir2',ni)+g('2. hız (abaktan)','hiz2',ro)+'</div><div class="hata" id="skDH2'+i+'" style="display:none;margin-top:4px"></div>'
+        :'<div class="izgara">'+g('2. hız (m/sn)','hiz2')+'<div></div></div>')+'</div>'+
+      '<div class="bilgi" id="skIkiB'+i+'" style="color:#075985;display:'+(hSayi(s.derinlik)>=0.4?'':'none')+'">'+skIkiYazi(s)+'</div>'+
+      '<div class="bilgi" id="skS'+i+'">'+skSatirOzet(x)+'</div></div>';
+  }).join('');
+  $('skListe').querySelectorAll('input[data-sa="derinlik"]').forEach(el=>el.addEventListener('change',()=>{
+    const s=S.sakuller[+el.dataset.si], d=hSayi(s.derinlik); if(d==null||d<=0) return;
+    const i=+el.dataset.si, iki=d>=0.4-1e-9;
+    s.iki=iki; skKaydet();
+    const blok=$('skIki'+i), kutu=$('skIkiK'+i), bilgi=$('skIkiB'+i);
+    if(blok) blok.style.display=iki?'':'none'; if(kutu) kutu.checked=iki;
+    if(bilgi){ bilgi.style.display=iki?'':'none'; bilgi.textContent=skIkiYazi(s); }
+    const r2=skHesap(S); r2.satirlar.forEach((x,j)=>{ const e=$('skS'+j); if(e) e.innerHTML=skSatirOzet(x); }); skOzetCiz();
+  }));
+  $('skListe').querySelectorAll('input[data-si]').forEach(el=>el.addEventListener('input',()=>{
+    S.sakuller[+el.dataset.si][el.dataset.sa]=el.value;
+    if(el.dataset.sa==='devir'||el.dataset.sa==='devir2') skDevirUygula(+el.dataset.si);
+    skKaydet();
+    const r2=skHesap(S); r2.satirlar.forEach((x,i)=>{ const e=$('skS'+i); if(e) e.innerHTML=skSatirOzet(x); }); skOzetCiz();
+  }));
+  if(oss) S.sakuller.forEach((s,i)=>skDevirUygula(i));
+  skOzetCiz();
+}
+function skDevirUygula(i){
+  const S=skAcik&&skAcik.S; if(!S||!mulDevir(S.muline)) return; const s=S.sakuller[i]; if(!s) return;
+  [['devir','hiz','skDH'],['devir2','hiz2','skDH2']].forEach(([da,ha,hid])=>{
+    const x=mulDevirHiz(S.muline,s[da]); s[ha]=x.hiz!=null?mulH4(x.hiz):'';
+    const inp=document.querySelector('#skListe input[data-si="'+i+'"][data-sa="'+ha+'"]'); if(inp) inp.value=s[ha];
+    const u=$(hid+i); if(u){ u.style.display=x.hata?'':'none'; u.textContent=x.hata?('⚠ '+x.hata):''; }
+  });
+}
+function skMulineSec(v){ const S=skAcik.S; S.muline=mulId(v); skKaydet(); $('skMuline').innerHTML=mulSecim(S.muline,'onchange="skMulineSec(this.value)"'); skCiz(); }
+function skIkiYazi(s){ const d=hSayi(s.derinlik)||0; return 'Derinlik 0,40 ve üzeri: 2 noktadan ölçülür (0,2 ve 0,8 × derinlik = '+(0.2*d).toFixed(2).replace('.',',')+' / '+(0.8*d).toFixed(2).replace('.',',')+' m)'; }
+function skSatirOzet(x){ const f=(n,h)=>n.toFixed(h).replace('.',','); return 'Genişlik '+f(x.gen>0?x.gen:0,2)+' m · Alan '+f(x.alan,3)+' m² · Akım <b>'+f(x.akim,3)+'</b>'+(x.v!=null?' · ort. hız '+f(x.v,3):''); }
+function skOzetCiz(){
+  const r=skHesap(skAcik.S), f=(n,h)=>n.toFixed(h).replace('.',',');
+  $('skOzet').innerHTML='<h2>Sonuç</h2><div class="izgara bilgi" style="font-size:15px"><div>Genişlik: <b>'+f(r.topGen,2)+' m</b></div><div>Kesit alanı: <b>'+f(r.topAlan,3)+' m²</b></div>'+
+    '<div>Ortalama hız: <b>'+f(r.ortHiz,3)+' m/sn</b></div><div>Şakul adedi: <b>'+r.sakul+'</b></div></div>'+
+    '<div style="font-size:20px;margin-top:10px">Debi: <b style="color:#0f5c4f">'+f(r.topAkim,3)+' m³/sn</b></div>';
+}
+function skEkle(){
+  const S=skAcik.S;
+  if(S.sakuller.length>=30){ alert('En fazla 30 şakul.'); return; }
+  S.sakuller.push(skBos()); skKaydet(); skCiz();
+  const ins=document.querySelectorAll('#skListe input[data-sa="mesafe"]'); if(ins.length) ins[ins.length-1].focus();
+}
+function skSil(i){ if(!confirm((i+1)+'. şakul silinsin mi?')) return; skAcik.S.sakuller.splice(i,1); skKaydet(); skCiz(); }
+function skIki(i,v){ skAcik.S.sakuller[i].iki=v; skKaydet(); skCiz(); }
+function skSifirla(){ if(!confirm('Şakuller temizlensin mi?')) return; skAcik.S.sakuller=[{mesafe:'0',derinlik:'0',hiz:'',iki:false,hiz2:''},skBos()]; skKaydet(); skCiz(); }
+function skKapat(){ const o=document.getElementById('skPanel'); if(o) o.remove(); skAcik=null; }
+function skYaz(){
+  const S=skAcik.S, r=skHesap(S), f=(n,h)=>n.toFixed(h).replace('.',',');
+  if(!r.sakul) return alert('En az bir şakulde derinlik girin.');
+  const uyar=[]; let onceki=-Infinity;
+  S.sakuller.forEach((s,i)=>{ const m=hSayi(s.mesafe), d=hSayi(s.derinlik), x=r.satirlar[i];
+    if(m==null && (d||hSayi(s.hiz)!=null)) uyar.push((i+1)+'. şakulde uzaklık boş.');
+    if(m!=null){ if(m<onceki) uyar.push((i+1)+'. şakulün uzaklığı öncekinden küçük (toplam uzaklık yazılmalı).'); onceki=m; }
+    if(d && x.v==null) uyar.push((i+1)+'. şakulde hız yok.');
+    if(mulDevir(S.muline)){ const a=mulDevirHiz(S.muline,s.devir), b=s.iki?mulDevirHiz(S.muline,s.devir2):{bos:true}; if(a.hata) uyar.push((i+1)+'. şakul: '+a.hata+'.'); if(b.hata) uyar.push((i+1)+'. şakul 2. nokta: '+b.hata+'.'); }
+    if(d>=0.4 && hSayi(s.hiz2)==null) uyar.push((i+1)+'. şakul derinliği 0,40 ve üzeri: 2. nokta '+(mulDevir(S.muline)?'devri':'hızı')+' yok.'); });
+  if(uyar.length && !confirm('Kontrol edin:\n'+uyar.join('\n')+'\n\nYine de yazılsın mı?')) return;
+  // Program (Şakul Ölçümleri sekmesi) için satırlar
+  const rows=S.sakuller.map((s,i)=>{ const x=r.satirlar[i]; return {mesafe:hSayi(s.mesafe)==null?'':hSayi(s.mesafe).toFixed(2),genislik:x.gen>0?x.gen.toFixed(2):'0.00',
+    derinlik:hSayi(s.derinlik)==null?'':hSayi(s.derinlik).toFixed(2),devir1:mulDevir(S.muline)?String(s.devir||'').trim():'',devir2:(mulDevir(S.muline)&&s.iki)?String(s.devir2||'').trim():'',hiz1:hSayi(s.hiz)==null?'':hSayi(s.hiz).toFixed(mulDevir(S.muline)?4:3),hiz2:(s.iki&&hSayi(s.hiz2)!=null)?hSayi(s.hiz2).toFixed(mulDevir(S.muline)?4:3):'',
+    hiz:x.v==null?'':x.v.toFixed(3),alan:x.alan.toFixed(3),akim:x.akim.toFixed(3)}; });
+  const debi=f(r.topAkim,3);
+  formSakul[skAcik.k]={etiket:skAcik.etiket,yapanlar:String(S.yapanlar||'').trim(),rows,
+    ozet:{genislik:f(r.topGen,2),alan:f(r.topAlan,3),ortHiz:f(r.ortHiz,3),debi,sakulAdedi:r.sakul,muline:mulAd(S.muline)},taslakKey:skAcik.taslakKey};
+  LS.set('skSonEkip',String(S.yapanlar||'').trim());
+  const el=document.querySelector('#yeniAlan input[data-k="'+skAcik.k+'"]'); if(el) el.value=debi;
+  try{ gecmisGoster(skAcik.gi,skAcik.satir,skAcik.k); }catch(_){}
+  const yEl=document.querySelector('#yeniAlan input[data-k="yapan"]'); if(yEl && String(S.yapanlar||'').trim()) yEl.value=String(S.yapanlar).trim();
+  const k=skAcik.k; skKapat(); skRozet(k);
+  if(el) el.scrollIntoView({block:'center'});
+}
+
+// ===================== MULİNE (1.5.4) =====================
+// Mulineleri programda admin ekler: 'hiz' türü hızı doğrudan verir (ör. VP-83808), 'devir' türünde devir yazılır,
+// hız o mulinenin BASILI abağından bulunur (ör. OSS). Varsayılan muline her yeni ölçümde seçili gelir.
+var mulineler=LS.get('mulineler',null);
+function mulineGuncelle(m){ if(m===undefined) return; mulineler=m||null; LS.set('mulineler',mulineler); }
+function mulListe(){
+  const m=mulineler;
+  if(m&&Array.isArray(m.liste)&&m.liste.length) return m.liste;
+  // eski (1.5.3) biçim ya da henüz bilgi gelmedi
+  const l=[{id:'VP',ad:(m&&m.vp)||'VP-83808',tur:'hiz',abak:null}];
+  const o=m&&m.oss&&Array.isArray(m.oss.hizlar)?m.oss:null;
+  l.push({id:'OSS',ad:'OSS',tur:'devir',abak:o?{pervane:o.muline,sertifika:o.sertifika,kalibrasyon:o.kalibrasyon,min:o.min,h4:o.hizlar.map(x=>Math.round(x*10000))}:null});
+  return l;
+}
+function mulVarsayilanId(){ const l=mulListe(), v=mulineler&&mulineler.varsayilan; return String((l.find(x=>String(x.id)===String(v))||l[0]).id); }
+function mulBul(id){
+  const l=mulListe(); id=String(id==null?'':id);
+  const x=l.find(m=>String(m.id)===id); if(x) return x;
+  if(id==='OSS') return l.find(m=>m.tur==='devir')||null;     // eski taslaklar
+  if(id==='VP') return l.find(m=>m.tur==='hiz')||null;
+  return null;
+}
+function mulCoz(id){ return mulBul(id)||mulBul(mulVarsayilanId()); }
+function mulId(id){ const x=mulCoz(id); return x?String(x.id):'VP'; }
+function mulDevir(id){ const x=mulCoz(id); return !!x&&x.tur==='devir'; }
+function mulAd(id){ const x=mulCoz(id); if(!x) return 'VP-83808'; return x.tur==='devir'&&x.abak&&x.abak.pervane?x.ad+' '+x.abak.pervane:x.ad; }
+function mulSecim(deger,olay){
+  const l=mulListe(), sec=mulId(deger), x=mulCoz(deger), a=x&&x.abak;
+  return '<label>Muline</label><select '+olay+' style="font-weight:700">'+
+    l.map(m=>'<option value="'+esc(m.id)+'"'+(String(m.id)===sec?' selected':'')+'>'+esc(m.ad)+(m.tur==='devir'?' — devir yazılır':' — hızı verir')+'</option>').join('')+'</select>'+
+    (x&&x.tur==='devir'?(a?'<div class="bilgi" style="margin-top:4px">Abak: '+esc(a.kalibrasyon||'-')+(a.sertifika?' · Sertifika '+esc(a.sertifika):'')+' · '+a.min+'–'+(a.min+a.h4.length-1)+' devir. Devri yazın, hız abaktan gelir.</div>'
+      :'<div class="hata" style="margin-top:4px">Bu mulinenin abağı henüz programdan gelmedi (admin programda yükler, sonra eşitleme). Hız hesaplanamaz.</div>'):'');
+}
+// devir → {hiz} | {hata} | {bos}
+function mulDevirHiz(id,devir){
+  const t=String(devir==null?'':devir).trim(); if(!t) return {bos:true};
+  if(!/^\d+$/.test(t)) return {hata:'Devir tam sayı olmalı'};
+  const x=mulCoz(id), a=x&&x.abak; if(!a) return {hata:'Bu mulinenin abağı yok'};
+  const n=+t, i=n-a.min, max=a.min+a.h4.length-1;
+  if(i<0||i>=a.h4.length) return {hata:'Devir '+n+' abak dışında ('+a.min+'–'+max+')'};
+  return {hiz:a.h4[i]/10000};
+}
+const mulH4=v=>Number(v).toFixed(4).replace('.',',');
+
+// ===================== GEÇMİŞLE KARŞILAŞTIRMA ve BU AY ÖLÇÜLMEYENLER (1.5.4) =====================
+// Program, istasyonların geçmiş ölçümlerinin kısa özetini gönderir. Girilen debi geçmiş yılların aynı ayından
+// (yoksa istasyonun en düşük/en yüksek değerinden) 3 kat ve daha fazla farklıysa uyarılır. Programdaki kontrolle aynı kural.
+var referans=LS.get('referans',null);
+function refGuncelle(r){ if(r===undefined) return; referans=r||null; LS.set('referans',referans); }
+const AY_ADLARI=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+function refNorm(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim().toLocaleLowerCase('tr-TR'); }
+function refBul(g,satir,alanK){
+  if(!referans||!referans.g) return null; const G=referans.g[g.key]; if(!G) return null;
+  let anahtar;
+  if(g.tur==='satir'){ const st=(g.istasyonlar||[]).find(s=>s.satir===satir); if(!st) return null; anahtar=refNorm(st.ad); }
+  else anahtar=alanK;
+  return (G[anahtar]&&G[anahtar][alanK])||null;
+}
+function refSayi(v){ const t=debiDuzelt(v).v.trim(); return /^-?\d+(,\d+)?$/.test(t)?parseFloat(t.replace(',','.')):null; }
+function gecmisUyari(g,satir,alanK,deger,tarih){
+  const r=refBul(g,satir,alanK), v=refSayi(deger);
+  if(!r||v==null||v<=0) return '';
+  const kat=x=>'yaklaşık '+(x>=10?Math.round(x):(Math.round(x*10)/10).toString().replace('.',','))+' kat';
+  const sy=n=>Number(n).toFixed(3).replace('.',',');
+  const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(tarih||'').trim());
+  if(m && (+m[2]-1)===referans.ay && r.a && r.a.length){
+    const ns=r.a.map(x=>x[2]).filter(n=>n>0); if(!ns.length) return '';
+    const s=ns.slice().sort((a,b)=>a-b), med=s.length%2?s[s.length>>1]:(s[s.length/2-1]+s[s.length/2])/2;
+    if(Math.max(v/med,med/v)<3) return '';
+    return 'Geçmiş yıllarda '+AY_ADLARI[referans.ay]+' ayında '+r.a.map(x=>x[1]+' ('+x[0]+')').join(', ')+' ölçülmüş. Girilen değer bundan '+(v>med?kat(v/med)+' fazla':kat(med/v)+' az')+'.';
+  }
+  if(!r.n||r.n<3||r.mn==null||r.mx==null) return '';
+  if(v>r.mx*3) return 'Bu istasyonda şimdiye kadar en yüksek '+sy(r.mx)+' ölçülmüş ('+r.n+' ölçüm). Girilen değer bundan '+kat(v/r.mx)+' fazla. Virgül yeri doğru mu?';
+  if(v<r.mn/3) return 'Bu istasyonda şimdiye kadar en düşük '+sy(r.mn)+' ölçülmüş ('+r.n+' ölçüm). Girilen değer bundan '+kat(r.mn/v)+' az. Virgül yeri doğru mu?';
+  return '';
+}
+function gecmisGoster(i,satir,k){
+  const g=katalog&&katalog.gruplar[i]; if(!g) return '';
+  const el=document.querySelector('#yeniAlan input[data-k="'+k+'"]'), u=$('gU_'+k); if(!el||!u) return '';
+  const ta=(g.alanlar.find(a=>a.tarih)||{}).k, tEl=ta&&document.querySelector('#yeniAlan input[data-k="'+ta+'"]');
+  const m=gecmisUyari(g,satir,k,el.value,tEl?tEl.value:bugun());
+  u.style.display=m?'':'none'; u.textContent=m?'⚠ '+m+' Değer yine gönderilebilir; yalnızca kontrol içindir.':''; return m;
+}
+// Bu ay ölçülmeyenler: programdaki son duruma göre (katalog) + bu telefondan bu ay gönderilenler
+function buAyKey(){ const d=new Date(); return d.getFullYear()+'_'+AY_ADLARI[d.getMonth()]; }
+function gonderildiEkle(grup,satir,ay){ const l=LS.get('gonderilen',[]); l.push({grup,satir:satir==null?null:satir,ay:ay||buAyKey()}); LS.set('gonderilen',l.slice(-400)); }
+function olculmeyenListe(){
+  if(!katalog||!Array.isArray(katalog.gruplar)) return [];
+  const k=buAyKey(), gon=LS.get('gonderilen',[]).filter(x=>x.ay===k), out=[];
+  katalog.gruplar.forEach((g,i)=>{
+    if(g.tur==='satir'){
+      const eksik=(g.istasyonlar||[]).filter(s=>!s.buAy).map(s=>({s,gon:gon.some(x=>x.grup===g.key&&x.satir===s.satir)}));
+      if(eksik.length) out.push({g,i,eksik});
+    }else if(g.buAy===false) out.push({g,i,eksik:null,gon:gon.some(x=>x.grup===g.key)});
+  });
+  return out;
+}
+function olculmeyenSay(){ return olculmeyenListe().reduce((n,x)=>n+(x.eksik?x.eksik.filter(e=>!e.gon).length:(x.gon?0:1)),0); }
+function olculmeyenler(){
+  const l=olculmeyenListe(), a=$('yeniAlan');
+  const rozet=g=>g?'<span style="float:right;color:#1d4ed8;font-weight:800">📤 gönderildi</span>':'<span style="float:right;color:#92400e;font-weight:800">bekliyor</span>';
+  a.innerHTML='<button class="geri" onclick="grupSec()">‹ Geri</button><div class="kart"><h2>📌 Bu ay ölçülmeyenler'+(katalog&&katalog.ay?' — '+esc(katalog.ay):'')+'</h2>'+
+    '<div class="bilgi">Programdaki son duruma göre henüz ölçümü girilmemiş istasyonlar. Bu telefondan bu ay gönderdikleriniz "gönderildi" görünür. Dokununca ölçüm formu açılır.</div></div>'+
+    (l.length?l.map(x=>'<div class="kart"><h2 style="font-size:16px">'+esc(x.g.ad)+(x.eksik?' <span style="color:#92400e">('+x.eksik.length+')</span>':'')+'</h2>'+
+      (x.eksik?x.eksik.map(e=>'<button class="ist" onclick="formAc('+x.i+','+e.s.satir+')">'+rozet(e.gon)+esc(e.s.ad)+(e.s.son&&e.s.son.debi?'<small>Son değer: '+esc(e.s.son.debi)+(e.s.son.tarih?' · '+esc(e.s.son.tarih):'')+'</small>':'')+'</button>').join('')
+        :'<button class="ist" onclick="formAc('+x.i+',null)">'+rozet(x.gon)+'Bu ay ölçüm girilmedi</button>')+'</div>').join('')
+      :'<div class="kart bilgi" style="font-size:16px">✓ Bu ayın bütün ölçümleri girilmiş görünüyor.</div>');
+  window.scrollTo(0,0);
+}
+// ===================== HİDROLOG RAPORU ÖNİZLEME (1.5.4) =====================
+function hOnizle(){
+  if(!H) return;
+  const v=hRaporVerisi(), r=hHesap(), f=(n,h)=>Number(n).toFixed(h).replace('.',','), vg=x=>String(x==null?'':x).replace('.',',');
+  const st=hIstasyonlar().find(s=>s.no===H.istasyonNo)||{};
+  const tarih=v.tarih?v.tarih.split('-').reverse().join('.'):'';
+  const sat=(a,b)=>'<tr><th>'+esc(a)+'</th><td>'+esc(b==null||String(b).trim()===''?'—':b)+'</td></tr>';
+  let tA=0,tQ=0;
+  const satirlar=v.rows.map(x=>{
+    const ana=x.mesafe!==''||x.derinlik!=='';
+    const gen=parseFloat(x.genislik)||0, der=parseFloat(x.derinlik)||0, hs=parseFloat(x.hizSakul)||0;
+    const alan=ana&&der>0?gen*der:null, akim=alan!=null?alan*hs:null; if(alan!=null){ tA+=alan; tQ+=akim; }
+    return '<tr'+(ana?'':' class="ek"')+'><td>'+vg(x.mesafe)+'</td><td>'+vg(x.genislik)+'</td><td>'+vg(x.derinlik)+'</td><td>'+vg(x.olcuDer)+'</td><td>'+esc(x.devir)+'</td><td>'+vg(x.hizNokta)+'</td><td>'+vg(x.hizSakul)+'</td><td>'+(alan!=null?f(alan,3):'')+'</td><td>'+(akim!=null?f(akim,3):'')+'</td></tr>';
+  }).join('');
+  let o=$('hOnizPanel'); if(!o){ o=document.createElement('div'); o.id='hOnizPanel'; document.body.appendChild(o); }
+  o.style.cssText='position:fixed;inset:0;z-index:60;background:#e5e7eb;overflow:auto;padding:12px 10px 90px';
+  o.innerHTML='<style>#hOnizPanel .kagit{background:#fff;border:1px solid #9ca3af;border-radius:4px;padding:12px;margin-bottom:12px;font-size:12.5px;color:#111;box-shadow:0 2px 6px rgba(0,0,0,.12)}'+
+    '#hOnizPanel h3{margin:0 0 8px;font-size:14px;text-align:center;border-bottom:2px solid #111;padding-bottom:6px}'+
+    '#hOnizPanel table{width:100%;border-collapse:collapse}#hOnizPanel .bilgiT th{text-align:left;font-weight:600;color:#374151;width:44%;padding:3px 4px;border-bottom:1px solid #e5e7eb;vertical-align:top}'+
+    '#hOnizPanel .bilgiT td{padding:3px 4px;border-bottom:1px solid #e5e7eb;font-weight:700}#hOnizPanel .olcT th,#hOnizPanel .olcT td{border:1px solid #6b7280;padding:3px 2px;text-align:center;font-size:11px}'+
+    '#hOnizPanel .olcT th{background:#f3f4f6;font-size:10px}#hOnizPanel .olcT tr.ek td{color:#4b5563;background:#fafafa}#hOnizPanel .sonuc{font-size:15px;margin-top:8px;text-align:center}</style>'+
+    '<button class="geri" onclick="hOnizKapat()">‹ Forma dön</button>'+
+    '<div class="kagit"><h3>AGİ GİRİŞİ (HİDROLOG RAPORU) — ÖN SAYFA</h3><table class="bilgiT">'+
+      sat('İstasyon',(v.istasyonNo||'')+' — '+(st.name||v.istasyonAdi||''))+sat('Ölçü tarihi',tarih)+sat('Saat',v.topSaat+(v.footerSaat&&v.footerSaat!==v.topSaat?' – '+v.footerSaat:''))+
+      sat('Eşel (H) başta / sonda',v.hValue+(v.bottomHValue&&v.bottomHValue!==v.hValue?' / '+v.bottomHValue:''))+sat('Başlanan / bitiş sahili',v.sahil+' / '+v.footerSahil)+
+      sat('Ölçüyü yapanlar',v.yapanlar)+sat('Ölçü no',v.olcuNo)+sat('Metod',v.metod)+sat('Ölçüm şekli',v.olcumSekli)+sat('Muline',v.muline)+
+      sat('Eşele uzaklık',v.eselMesafe?v.eselMesafe+' m ('+v.eselYeri+')':'')+sat('Ölçü kalitesi',v.olcuKalitesi)+sat('Kesit vaziyeti',v.kesitVaziyeti)+sat('Su',v.digerleri)+
+      sat('Hava',v.havaDurumu)+sat('Kontrol',v.kontrol)+sat('Hesaplayan',v.hesaplayan)+sat('Kontrol eden',v.kontrolEden)+sat('Mülâhazat',v.mulahazat1)+'</table>'+
+      '<div class="sonuc">Genişlik <b>'+f(r.topGen,2)+' m</b> · Alan <b>'+f(r.topAlan,3)+' m²</b><br>Ort. hız <b>'+f(r.ortHiz,3)+' m/sn</b> · Şakul <b>'+r.sakul+'</b><br>DEBİ <b style="font-size:19px">'+f(r.topAkim,3)+' m³/sn</b></div></div>'+
+    '<div class="kagit"><h3>ARKA SAYFA — ÖLÇÜM TABLOSU</h3><div style="overflow-x:auto"><table class="olcT"><tr><th>Başl. uzaklık</th><th>Genişlik</th><th>Derinlik</th><th>Ölçü der.</th><th>Devir</th><th>Hız nokta</th><th>Şakulde ort. hız</th><th>Alan</th><th>Akım</th></tr>'+
+      satirlar+'<tr><th colspan="7" style="text-align:right">TOPLAM</th><th>'+f(tA,3)+'</th><th>'+f(tQ,3)+'</th></tr></table></div>'+
+      '<div class="bilgi" style="margin-top:6px">Gri satırlar aynı şakulün 2. ölçü noktasıdır. Programda açıldığında aynı rapor ve DEB dosyası çıkar.</div></div>'+
+    '<div class="kart"><button class="btn ana" onclick="hOnizKapat();hGonder()">Raporu Gönder</button><button class="btn ikincil" onclick="hOnizKapat()">Forma dön, düzelteyim</button></div>';
+  o.scrollTop=0;
+}
+function hOnizKapat(){ const o=$('hOnizPanel'); if(o) o.remove(); }
+
+// ===================== GEÇMİŞ ÖLÇÜMLER ve AGİ ANAHTAR EĞRİSİ (1.5.4) =====================
+var gecmis=LS.get('gecmis',null), egri=LS.get('egri',null);
+function gecmisGuncelle(r){ if(r.gecmis!==undefined){ gecmis=r.gecmis||null; LS.set('gecmis',gecmis); } if(r.egri!==undefined){ egri=r.egri||null; LS.set('egri',egri); } }
+function grupGoster(ad){ return ad==='Hidrolog Raporu'?'AGİ Girişi':ad; }
+function seriBul(g,satir,alanK){
+  if(!gecmis||!gecmis.g) return null; const G=gecmis.g[g.key]; if(!G) return null;
+  let an; if(g.tur==='satir'){ const st=(g.istasyonlar||[]).find(s=>s.satir===satir); if(!st) return null; an=refNorm(st.ad); } else an=alanK;
+  return (G[an]&&G[an][alanK])||null;
+}
+function gecmisVarMi(g,satir,k){ return !!((seriBul(g,satir,k)||[]).length||(refBul(g,satir,k)||{a:[]}).a.length); }
+function gecmisDugme(i,satir,f){
+  const g=katalog.gruplar[i]; if(!f.sayi||!gecmisVarMi(g,satir,f.k)) return '';
+  return '<button type="button" onclick="gecmisAc('+i+','+(satir==null?'null':satir)+',\''+f.k+'\',3)" style="margin-top:6px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:800">📈 Geçmiş ölçümler</button><div id="gP_'+esc(f.k)+'"></div>';
+}
+function gecmisAc(i,satir,k,mod){
+  const g=katalog.gruplar[i], kut=$('gP_'+k); if(!kut) return;
+  if(kut.dataset.mod===String(mod)&&kut.innerHTML){ kut.innerHTML=''; kut.dataset.mod=''; return; }
+  kut.dataset.mod=String(mod);
+  const d=new Date(), simdi=d.getFullYear()*12+d.getMonth();
+  const ym=x=>Math.floor(x/100)*12+(x%100)-1, ayAd=x=>AY_ADLARI[(x%100)-1]+' '+Math.floor(x/100);
+  let l=[];
+  if(mod===0){ const r=refBul(g,satir,k); l=(r&&r.a||[]).map(x=>({et:AY_ADLARI[referans.ay]+' '+x[0],v:x[1],n:x[2]})); }
+  else l=(seriBul(g,satir,k)||[]).filter(x=>ym(x[0])>simdi-mod-1&&ym(x[0])<=simdi).map(x=>({et:ayAd(x[0]),v:x[1],n:refSayi(x[1])}));
+  const sek=(m,ad)=>'<button type="button" onclick="gecmisAc('+i+','+(satir==null?'null':satir)+',\''+k+'\','+m+')" style="flex:1;border:0;border-radius:7px;padding:7px 4px;font-size:12.5px;font-weight:800;'+(m===mod?'background:#1d4ed8;color:#fff':'background:#e2e8f0;color:#334155')+'">'+ad+'</button>';
+  const el=document.querySelector('#yeniAlan input[data-k="'+k+'"]'), su=el?refSayi(el.value):null;
+  const sayilar=l.map(x=>x.n).filter(n=>n!=null&&n>=0); if(su!=null) sayilar.push(su);
+  const mx=Math.max.apply(null,sayilar.concat([0.000001]));
+  const cubuk=(et,v,n,renk)=>'<div style="display:flex;align-items:center;gap:6px;margin:3px 0;font-size:13px"><div style="width:92px;flex:none;color:#475569">'+esc(et)+'</div>'+
+    '<div style="flex:1;background:#f1f5f9;border-radius:4px;height:16px;overflow:hidden">'+(n!=null&&n>=0?'<div style="height:100%;width:'+Math.max(2,Math.round(n/mx*100))+'%;background:'+renk+'"></div>':'')+'</div>'+
+    '<div style="width:72px;flex:none;text-align:right;font-weight:800">'+esc(v)+'</div></div>';
+  kut.innerHTML='<div style="margin-top:6px;border:1px solid #bfdbfe;background:#f8fbff;border-radius:10px;padding:8px">'+
+    '<div style="display:flex;gap:4px;margin-bottom:6px">'+sek(3,'Son 3 ay')+sek(12,'Son 12 ay')+sek(0,'Geçmiş yıllar ('+AY_ADLARI[(referans&&referans.ay!=null)?referans.ay:d.getMonth()]+')')+'</div>'+
+    (l.length?l.map(x=>cubuk(x.et,x.v,x.n,'#60a5fa')).join(''):'<div class="bilgi">Bu aralıkta kayıtlı ölçüm yok.</div>')+
+    (su!=null?cubuk('Şimdi yazılan',el.value,su,'#f97316'):'')+'</div>';
+}
+// ---- AGİ anahtar eğrisi: Q = a·(H − H0)^b, en küçük kareler (log-log), H0 taranarak
+function egriNoktalar(no){ return egri&&egri.s&&Array.isArray(egri.s[no])?egri.s[no]:[]; }
+function egriUydur(p){
+  const n=p.filter(x=>x[1]!=null&&x[2]>0); if(n.length<3) return null;
+  const hMin=Math.min.apply(null,n.map(x=>x[1])), hMax=Math.max.apply(null,n.map(x=>x[1])); if(hMax-hMin<1) return null;
+  let en=null;
+  for(let i=0;i<=60;i++){
+    const h0=hMin-0.5-(i/60)*Math.max(hMax-hMin,20)*3;
+    const X=n.map(x=>Math.log(x[1]-h0)), Y=n.map(x=>Math.log(x[2]));
+    const mx=X.reduce((a,b)=>a+b,0)/X.length, my=Y.reduce((a,b)=>a+b,0)/Y.length;
+    let sxy=0,sxx=0; X.forEach((x,j)=>{ sxy+=(x-mx)*(Y[j]-my); sxx+=(x-mx)*(x-mx); }); if(!sxx) continue;
+    const b=sxy/sxx, la=my-b*mx; let sse=0,sst=0; X.forEach((x,j)=>{ const e=Y[j]-(la+b*x); sse+=e*e; sst+=(Y[j]-my)*(Y[j]-my); });
+    if(b<=0) continue; const r2=sst?1-sse/sst:0;
+    if(!en||r2>en.r2) en={a:Math.exp(la),b,h0,r2};
+  }
+  return en;
+}
+function egriQ(f,H){ return H>f.h0?f.a*Math.pow(H-f.h0,f.b):0; }
+function hHsimdi(){ const a=hSayi(H&&H.h), b=hSayi(H&&H.hSon); return a!=null&&b!=null?(a+b)/2:(a!=null?a:b); }
+function egriOzet(){
+  if(!H||!H.istasyonNo) return '';
+  const p=egriNoktalar(H.istasyonNo), f=egriUydur(p), Hs=hHsimdi(), Qs=hHesap().topAkim;
+  if(!p.length) return '<div class="bilgi" style="margin-top:8px">Bu istasyonun programda kayıtlı geçmiş AGİ ölçümü yok; anahtar eğrisi çıkmaz.</div>';
+  let t='<button type="button" class="btn ikincil" style="margin-top:10px;background:#ecfdf5;color:#065f46;font-weight:800" onclick="egriAc()">📈 Anahtar eğrisi ('+p.length+' ölçüm)</button>';
+  if(f&&Hs!=null&&Qs>0){ const qe=egriQ(f,Hs), fark=qe>0?(Qs-qe)/qe*100:null;
+    if(fark!=null) t='<div class="bilgi" style="margin-top:8px;'+(Math.abs(fark)>=25?'color:#9a3412;font-weight:700':'')+'">Anahtar eğrisine göre H = '+String(Math.round(Hs*10)/10).replace('.',',')+' cm için beklenen debi ≈ <b>'+qe.toFixed(3).replace('.',',')+'</b> m³/sn. Ölçülen '+Qs.toFixed(3).replace('.',',')+' ('+(fark>=0?'+':'')+Math.round(fark)+'%)'+(Math.abs(fark)>=25?' — fark büyük, ölçümü ve eşeli kontrol edin.':'.')+'</div>'+t; }
+  return t;
+}
+function egriAc(){
+  const no=H.istasyonNo, p=egriNoktalar(no), f=egriUydur(p), Hs=hHesap&&hHsimdi(), Qs=hHesap().topAkim;
+  const yil=(egri&&egri.yil)||new Date().getFullYear(), st=hIstasyonlar().find(s=>s.no===no)||{};
+  const pts=p.map(x=>({h:x[1],q:x[2],y:+String(x[0]).slice(0,4),t:x[0]}));
+  if(Hs!=null&&Qs>0) pts.push({h:Hs,q:Qs,y:0,t:'şimdi'});
+  const W=340,Hh=250,L=46,R=10,T=12,B=36;
+  const hs=pts.map(x=>x.h), qs=pts.map(x=>x.q);
+  let h1=Math.min.apply(null,hs), h2=Math.max.apply(null,hs), q2=Math.max.apply(null,qs)*1.1||1; if(h2-h1<5){ h1-=5; h2+=5; } const pad=(h2-h1)*0.08; h1-=pad; h2+=pad;
+  const X=h=>L+(h-h1)/(h2-h1)*(W-L-R), Y=q=>T+(1-q/q2)*(Hh-T-B);
+  let svg='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;background:#fff;border:1px solid #cbd5e1;border-radius:8px">';
+  for(let i=0;i<=4;i++){ const q=q2*i/4, y=Y(q); svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(L-4)+'" y="'+(y+4)+'" font-size="10" text-anchor="end" fill="#475569">'+q.toFixed(q2<1?3:2).replace('.',',')+'</text>'; }
+  for(let i=0;i<=4;i++){ const h=h1+(h2-h1)*i/4, x=X(h); svg+='<text x="'+x+'" y="'+(Hh-B+14)+'" font-size="10" text-anchor="middle" fill="#475569">'+Math.round(h)+'</text>'; }
+  svg+='<text x="'+((L+W-R)/2)+'" y="'+(Hh-4)+'" font-size="11" text-anchor="middle" fill="#334155">Eşel H (cm)</text><text x="11" y="'+(Hh/2)+'" font-size="11" text-anchor="middle" fill="#334155" transform="rotate(-90 11 '+(Hh/2)+')">Debi Q (m³/sn)</text>';
+  if(f){ let d=''; for(let i=0;i<=60;i++){ const h=h1+(h2-h1)*i/60, q=egriQ(f,h); if(q<=0||q>q2*1.2) continue; d+=(d?'L':'M')+X(h).toFixed(1)+' '+Y(Math.min(q,q2)).toFixed(1); } svg+='<path d="'+d+'" fill="none" stroke="#059669" stroke-width="2"/>'; }
+  pts.forEach(x=>{ const renk=x.y===0?'#ef4444':x.y===yil?'#2563eb':x.y===yil-1?'#93c5fd':'#cbd5e1', r=x.y===0?6:4;
+    svg+='<circle cx="'+X(x.h).toFixed(1)+'" cy="'+Y(x.q).toFixed(1)+'" r="'+r+'" fill="'+renk+'" stroke="#fff" stroke-width="1"><title>'+esc(x.t)+' · H '+x.h+' · Q '+x.q+'</title></circle>'; });
+  svg+='</svg>';
+  const lej=(r,t)=>'<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><span style="width:10px;height:10px;border-radius:50%;background:'+r+';display:inline-block"></span>'+t+'</span>';
+  let o=$('egriPanel'); if(!o){ o=document.createElement('div'); o.id='egriPanel'; document.body.appendChild(o); }
+  o.style.cssText='position:fixed;inset:0;z-index:60;background:#edf2f4;overflow:auto;padding:12px 12px 90px';
+  o.innerHTML='<button class="geri" onclick="egriKapat()">‹ Forma dön</button><div class="kart"><h2>📈 Anahtar eğrisi</h2><div class="bilgi"><b>'+esc(no+' — '+(st.name||''))+'</b> · son 3 yılın AGİ ölçümleri</div>'+svg+
+    '<div style="font-size:12.5px;margin-top:6px">'+lej('#2563eb',yil+'')+lej('#93c5fd',(yil-1)+'')+lej('#cbd5e1','daha eski')+lej('#ef4444','şimdiki ölçüm')+(f?lej('#059669','eğri'):'')+'</div>'+
+    (f?'<div class="bilgi" style="margin-top:6px">Eğri: Q = '+f.a.toPrecision(3).replace('.',',')+' × (H − '+f.h0.toFixed(1).replace('.',',')+')<sup>'+f.b.toFixed(2).replace('.',',')+'</sup> · uyum R² = '+f.r2.toFixed(2).replace('.',',')+'</div>':'<div class="bilgi" style="margin-top:6px">Eğri için en az 3 farklı eşel ölçümü gerekir.</div>')+
+    '</div><div class="kart"><h2 style="font-size:15px">Ölçümler</h2>'+p.slice().reverse().map(x=>'<div style="display:flex;justify-content:space-between;font-size:13.5px;border-bottom:1px solid #e2e8f0;padding:4px 0"><span>'+esc(x[0].split('-').reverse().join('.'))+'</span><span>H '+String(x[1]).replace('.',',')+' cm</span><b>'+x[2].toFixed(3).replace('.',',')+'</b></div>').join('')+'</div>';
+  o.scrollTop=0;
+}
+function egriKapat(){ const o=$('egriPanel'); if(o) o.remove(); }
+
+// ===================== KONUM (GPS) =====================
+// Ölçüm formu açılınca konum alınır (izin verilmezse ölçüm yine gider, sadece konum olmaz).
+let sonKonum=null;
+function konumAl(){
+  try{
+    if(!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(p=>{ sonKonum={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy||0),zaman:new Date().toISOString(),t:Date.now()}; },
+      ()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:120000});
+  }catch(_){}
+}
+function konumEk(){ return (sonKonum && Date.now()-sonKonum.t<20*60000)?{lat:sonKonum.lat,lng:sonKonum.lng,acc:sonKonum.acc,zaman:sonKonum.zaman}:null; }
+// ===================== ANA BİLGİSAYAR BAĞLANTI UYARISI =====================
+function anaUyariGoster(sonEsitleme){
+  const k=$('anaUyari'); if(!k) return;
+  const t=sonEsitleme?Date.parse(String(sonEsitleme).replace(/^'/,'')):NaN;
+  const dk=isNaN(t)?null:Math.round((Date.now()-t)/60000);
+  if(dk!=null && dk<30){ k.classList.add('gizli'); return; }
+  const ne=dk==null?'hiç bağlanmadı':dk<120?dk+' dakikadır bağlanmadı':dk<2880?Math.round(dk/60)+' saattir bağlanmadı':Math.round(dk/1440)+' gündür bağlanmadı';
+  k.textContent='⚠ Ana bilgisayar '+ne+'. Gönderdikleriniz kaybolmaz, Google\'da bekler; ana bilgisayar açılıp internete bağlanınca programa aktarılır.';
+  k.classList.remove('gizli');
+}
+// ===================== DÜZELTME İSTEĞİ =====================
+let formDuz=null, sonKayitlar=[];
+function duzeltAc(i){
+  const r=sonKayitlar[i]; if(!r) return;
+  const gi=(katalog&&katalog.gruplar||[]).findIndex(g=>g.key===r.grup);
+  if(gi<0){ alert('Bu ölçüm sekmesi artık listede yok.'); return; }
+  const g=katalog.gruplar[gi];
+  let satir=null;
+  if(g.tur==='satir'){ const st=g.istasyonlar.find(s=>String(s.satir)===String(r.satir))||g.istasyonlar.find(s=>s.ad===r.istasyon); if(!st){ alert('İstasyon listede bulunamadı.'); return; } satir=st.satir; }
+  sekme('yeni'); formAc(gi,satir);
+  formDuz={istemciId:r.istemciId,eski:r.alanlar||{}};
+  document.querySelectorAll('#yeniAlan input[data-k]').forEach(el=>{ const v=(r.alanlar||{})[el.dataset.k]; if(v!=null) el.value=v; });
+  const h=document.querySelector('#yeniAlan .kart h2');
+  if(h){ h.insertAdjacentHTML('afterend','<div class="bekleyen" style="margin:6px 0 10px">✏️ <b>Düzeltme:</b> '+esc(r.tarih||'')+' tarihli gönderdiğiniz ölçümün yerine geçer. Değeri değiştirip Gönder\'e basın.</div>'+
+    '<label>Düzeltme nedeni</label><input id="duzNeden" placeholder="Örn: debi yanlış yazılmıştı">'); }
+  window.scrollTo(0,0);
 }
 
 window.addEventListener('online',function(){ sinyalVar=true; bekleyenGoster(); kuyruguGonder(); });

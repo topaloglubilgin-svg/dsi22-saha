@@ -640,7 +640,9 @@ function hGonder(){
   if(H.footerSaat && !hSaatGecerli(H.footerSaat)) return hata('Bitiş saati hatalı. Örnek: 1330 yazın (13:30 olur).');
   if(hSayi(H.h)==null) return hata('Eşel (H) değerini cm olarak girin.');
   const r=hHesap();
-  if(!r.sakul) return hata('Ölçüm tablosuna en az bir şakul (derinlik) girin.');
+  // Mülâhazat "YATAK KURU" ise şakul/derinlik istenmez (DEB'deki gibi debi 0 gider)
+  const kuru=/YATAK\s*KURU/i.test(String(H.mulahazat||'').toLocaleUpperCase('tr-TR'));
+  if(!r.sakul && !kuru) return hata('Ölçüm tablosuna en az bir şakul (derinlik) girin. Yatak kuruysa Mülâhazat\'ta "Yatak kuru" seçin.');
   const uyar=[];
   let onceki=-Infinity; H.sakuller.forEach((s,i)=>{ const m=hSayi(s.mesafe); if(m==null && hSayi(s.derinlik)) uyar.push((i+1)+'. şakulde başlangıca uzaklık boş.'); if(m!=null){ if(m<=onceki) uyar.push((i+1)+'. şakulün uzaklığı öncekinden büyük değil.'); onceki=m; }
     const d=hSayi(s.derinlik), v=hOrtHiz(s); if(d && v==null) uyar.push((i+1)+'. şakulde hız yok.');
@@ -649,7 +651,7 @@ function hGonder(){
   if(r.topAkim>50) uyar.push('Debi '+r.topAkim.toFixed(3)+' m³/sn çok büyük görünüyor.');
   const f=(n,h)=>n.toFixed(h).replace('.',',');
   const st=hIstasyonlar().find(s=>s.no===H.istasyonNo)||{};
-  if(!confirm((uyar.length?'Kontrol edin:\n'+uyar.join('\n')+'\n\n':'')+st.no+' '+(st.name||'')+'\n'+H.tarih.split('-').reverse().join('.')+' '+H.topSaat+'\nDebi: '+f(r.topAkim,3)+' m³/sn · '+r.sakul+' şakul\n\nRapor gönderilsin mi?')) return;
+  if(!confirm((uyar.length?'Kontrol edin:\n'+uyar.join('\n')+'\n\n':'')+st.no+' '+(st.name||'')+'\n'+H.tarih.split('-').reverse().join('.')+' '+H.topSaat+'\n'+(kuru&&!r.sakul?'YATAK KURU · Debi: 0 m³/sn (şakul yok)':'Debi: '+f(r.topAkim,3)+' m³/sn · '+r.sakul+' şakul')+'\n\nRapor gönderilsin mi?')) return;
   const veri=hRaporVerisi(); const hk=konumEk(); if(hk) veri.konum=hk;
   const kayit={tur:'hidrolog',istemciId:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),veri,debi:f(r.topAkim,3),
     grupAdi:'Hidrolog Raporu',istasyon:st.no+' '+(st.name||''),alanlar:{debi:f(r.topAkim,3),tarih:H.tarih.split('-').reverse().join('.')},tarih:H.tarih.split('-').reverse().join('.'),zaman:new Date().toISOString()};

@@ -16,10 +16,14 @@
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#eef3f6;color:#0f172a;font-size:16px}
-  header{background:#0f5c4f;color:#fff;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
-  header b{font-size:16px} header small{display:block;font-size:11px;opacity:.8}
-  header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:7px 10px;font-weight:700;font-size:13px}
-  main{padding:14px;max-width:560px;margin:0 auto}
+  header{background:#0f5c4f;color:#fff;padding:14px 16px;padding-top:calc(env(safe-area-inset-top) * 1.6 + 12px);display:flex;align-items:center;justify-content:space-between;position:relative;z-index:5}
+  header b{font-size:20px} header small{display:block;font-size:14px;opacity:.9;margin-top:2px}
+  header button{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:10px 16px;font-weight:800;font-size:16px}
+  main{padding:14px;padding-bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+  #altMenu{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid #cbd5e1;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+  #altMenu button{flex:1;border:0;border-radius:12px;padding:14px 6px;font-size:17px;font-weight:800;background:#e0f2f1;color:#0f5c4f}
+  .altGeri{position:fixed;left:0;right:0;bottom:0;z-index:80;background:#fff;border-top:1px solid #cbd5e1;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+  .altGeri button{width:100%;border:0;border-radius:12px;padding:15px;font-size:18px;font-weight:800;background:#0f5c4f;color:#fff}
   .kart{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(15,23,42,.08);margin-bottom:12px}
   h2{font-size:17px;margin:0 0 12px}
   label{display:block;font-size:13px;font-weight:700;color:#334155;margin:10px 0 4px}
@@ -35,11 +39,11 @@
   .ok{background:#dcfce7;color:#166534;border-radius:10px;padding:12px;font-size:15px;font-weight:700;margin-top:10px}
   .bilgi{color:#475569;font-size:13px;line-height:1.45}
   .bekleyen{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;margin-bottom:12px}
-  .geri{background:none;border:0;color:#0f5c4f;font-weight:800;font-size:15px;padding:4px 0;margin-bottom:6px}
+  .geri{background:#dbe7e4;border:0;color:#0f5c4f;font-weight:800;font-size:18px;padding:11px 18px;border-radius:10px;margin-bottom:10px}
   .durum{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}
   .d-AKTARILDI{background:#dcfce7;color:#166534} .d-BEKLIYOR{background:#e0f2fe;color:#075985}
   .d-AY_YOK{background:#fef3c7;color:#92400e} .d-ONAY_BEKLIYOR{background:#e0f2fe;color:#075985} .d-REDDEDILDI{background:#fee2e2;color:#991b1b} .d-DUZELTILDI{background:#f1f5f9;color:#64748b} .d-HATA{background:#fee2e2;color:#991b1b} .d-TELEFONDA{background:#f1f5f9;color:#334155}
-  .sekmeler{display:flex;gap:8px;margin-bottom:12px} .sekmeler button{flex:1;border:0;border-radius:10px;padding:11px;font-weight:800;background:#dbe7e4;color:#0f5c4f}
+  .sekmeler{display:flex;gap:8px;margin-bottom:12px} .sekmeler button{flex:1;border:0;border-radius:12px;padding:16px 8px;font-size:17px;font-weight:800;background:#dbe7e4;color:#0f5c4f}
   .sekmeler button.aktif{background:#0f5c4f;color:#fff}
   .gizli{display:none}
 </style>
@@ -72,6 +76,7 @@
     <div id="kayitAlan" class="gizli"></div>
   </section>
 </main>
+<nav id="altMenu" class="gizli"><button onclick="anaMenu()">🏠 Ana menü</button><button onclick="sekme('kayit');window.scrollTo(0,0)">📋 Kayıtlarım</button></nav>
 
 <script>
 const LS={get(k,d){try{const v=localStorage.getItem('dsi22saha_'+k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -106,13 +111,37 @@ function agHatasi(e){ const m=String(e&&e.message||e); return m==='BAGLANTI'||/N
 function oturumHatasi(e){ return /Oturum|kapatılmış/i.test(String(e&&e.message||e)); }
 
 function bugun(){ const d=new Date(); return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear(); }
-function goster(id){ ['girisEkrani','anaEkran'].forEach(x=>$(x).classList.toggle('gizli',x!==id)); $('cikisBtn').classList.toggle('gizli',id!=='anaEkran'); }
+function goster(id){ ['girisEkrani','anaEkran'].forEach(x=>$(x).classList.toggle('gizli',x!==id)); $('cikisBtn').classList.toggle('gizli',id!=='anaEkran'); const am=$('altMenu'); if(am) am.classList.toggle('gizli',id!=='anaEkran'); }
+// Ana menü: açık ekranları kapatıp ölçüm listesine döner (yarım kalan AGİ girişi taslak olarak durur)
+function anaMenu(){ ['skPanel','hOnizPanel','egriPanel','agiAyPanel'].forEach(x=>{ const o=$(x); if(o) o.remove(); }); skAcik=null; sekme('yeni'); window.scrollTo(0,0); }
+function altGeriEkle(o,fn,yazi){ o.insertAdjacentHTML('beforeend','<div class="altGeri"><button onclick="'+fn+'">'+(yazi||'‹ Forma dön')+'</button></div>'); }
 
+// ---------- 1.5.4: telefon kimliği (ilk girişte admin onayı için). Uygulama silinirse/temizlenirse yeniden onay gerekir.
+function cihazKimligi(){
+  let id=LS.get('cihazId','');
+  if(!/^[A-Za-z0-9-]{8,64}$/.test(id)){
+    id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,12));
+    LS.set('cihazId',id);
+  }
+  return id;
+}
+function cihazAdi(){
+  const ua=navigator.userAgent||'';
+  let c=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?('Android'+((/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/.exec(ua)||[])[1]?' ('+(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/.exec(ua))[1].trim()+')':'')):/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'Telefon';
+  const t=/EdgA?\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung':/CriOS|Chrome/.test(ua)?'Chrome':/FxiOS|Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'';
+  const uyg=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone?' · uygulama':'';
+  return (c+(t?' · '+t:'')+uyg).slice(0,80);
+}
 // ---------- giriş / çıkış
 async function girisYap(){
   $('gHata').classList.add('gizli');
   try{
-    const r=await cagir('girisYap',$('gKullanici').value.trim(),$('gPin').value);
+    const r=await cagir('girisYap',$('gKullanici').value.trim(),$('gPin').value,cihazKimligi(),cihazAdi());
+    if(r&&r.onayBekliyor){   // 1.5.4: bu telefon henüz onaylanmadı
+      $('gHata').innerHTML='📱 '+esc(r.mesaj)+'<br><small>Telefon: '+esc(cihazAdi())+'</small>';
+      $('gHata').style.background='#eff6ff'; $('gHata').style.color='#1e3a8a'; $('gHata').classList.remove('gizli'); return;
+    }
+    $('gHata').style.background=''; $('gHata').style.color='';
     oturum={token:r.token,kullanici:r.kullanici,ad:r.ad,admin:!!r.admin}; katalog=r.katalog; mulineGuncelle(r.mulineler); refGuncelle(r.referans); gecmisGuncelle(r);
     LS.set('oturum',oturum); LS.set('katalog',katalog); $('gPin').value='';
     basla();
@@ -401,9 +430,11 @@ function hidrologAc(){
   const ist=hIstasyonlar();
   const a=$('yeniAlan');
   const sayiEk='inputmode="decimal" autocomplete="off"';
+  const ayD=agiAyDurum(), ayOlc=ist.filter(s=>ayD.bul[s.no]).length;
   a.innerHTML='<button class="geri" onclick="grupSec()">‹ Geri</button>'+
+  '<button type="button" id="agiAyBtn" onclick="agiAyAc()" style="display:block;width:100%;margin:0 0 10px;border:2px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:12px;padding:12px;font-size:16px;font-weight:800">📅 '+esc(ayD.ad)+': '+ayOlc+' / '+ist.length+' AGİ ölçüldü'+(ist.length-ayOlc?' · '+(ist.length-ayOlc)+' ölçülmedi':' ✓')+'</button>'+
   '<div class="kart"><h2>📋 AGİ Girişi — Ön sayfa</h2>'+
-    '<label>İstasyon</label><select data-h="istasyonNo"><option value="">Seçiniz...</option>'+ist.map(s=>'<option value="'+esc(s.no)+'"'+(s.no===H.istasyonNo?' selected':'')+'>'+esc(s.no+' - '+s.name+' ('+s.basin+')')+'</option>').join('')+'</select>'+
+    '<label>İstasyon</label><select data-h="istasyonNo"><option value="">Seçiniz...</option>'+ist.map(s=>{ const n=(ayD.bul[s.no]||[]).length; return '<option value="'+esc(s.no)+'"'+(s.no===H.istasyonNo?' selected':'')+'>'+esc((n?'✓ ':'')+s.no+' - '+s.name+' ('+s.basin+')'+(n?' · bu ay '+n+' kez':''))+'</option>'; }).join('')+'</select>'+
     '<div class="izgara"><div>'+hGiris('Ölçü tarihi','tarih',H.tarih,'type="date"')+'</div><div>'+hGiris('Başlama saati','topSaat',H.topSaat,'inputmode="numeric" placeholder="1300 → 13:00"')+'</div></div>'+
     '<div class="izgara"><div>'+hGiris('Eşel (H) başta — cm','h',H.h,'inputmode="numeric"')+'</div><div>'+hSecim('Başlanan sahil','sahil',H_SEC.sahil,H.sahil)+'</div></div>'+
     hGiris('Ölçüyü yapanlar','yapanlar',H.yapanlar,'placeholder="B.T, V.A"')+
@@ -626,6 +657,7 @@ function hGonder(){
   const kayit={tur:'hidrolog',istemciId:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),veri,debi:f(r.topAkim,3),
     grupAdi:'Hidrolog Raporu',istasyon:st.no+' '+(st.name||''),alanlar:{debi:f(r.topAkim,3),tarih:H.tarih.split('-').reverse().join('.')},tarih:H.tarih.split('-').reverse().join('.'),zaman:new Date().toISOString()};
   kuyruk.push(kayit); LS.set('kuyruk',kuyruk);
+  agiGonderilenEkle(H.istasyonNo,H.tarih,H.topSaat,H.yapanlar,H.mulahazat);
   // Gönderilen rapor telefondaki taslaktan çıkar; ekip ve hesaplayan bir sonraki rapora kalır
   const ekip=H.yapanlar, hes=H.hesaplayan, kon=H.kontrolEden;
   H=hYeni(); H.yapanlar=ekip; H.hesaplayan=hes; H.kontrolEden=kon; hKaydetTaslak();
@@ -695,7 +727,7 @@ function skAc(gi,satir,k){
   skAcik={gi,satir,k,etiket:f.etiket,taslakKey:tk,S,baslik:g.ad+(st?' — '+st.ad:'')};
   let o=document.getElementById('skPanel');
   if(!o){ o=document.createElement('div'); o.id='skPanel'; document.body.appendChild(o); }
-  o.style.cssText='position:fixed;inset:0;z-index:50;background:#edf2f4;overflow:auto;padding:12px 12px 90px';
+  o.style.cssText='position:fixed;inset:0;z-index:50;background:#edf2f4;overflow:auto;padding:calc(env(safe-area-inset-top) * 1.6 + 10px) 12px calc(110px + env(safe-area-inset-bottom))';
   o.innerHTML='<button class="geri" onclick="skKapat()">‹ Forma dön</button>'+
     '<div class="kart"><h2>📏 Şakulle ölçüm</h2><div class="bilgi"><b>'+esc(skAcik.baslik)+'</b><br>'+esc(f.etiket)+'</div>'+
     '<label>Ölçüyü yapanlar</label><input id="skYapan" value="'+esc(S.yapanlar||'')+'" placeholder="B.T, V.A">'+
@@ -706,7 +738,7 @@ function skAc(gi,satir,k){
     '<div class="kart"><button class="btn ana" onclick="skYaz()">Debiyi kutuya yaz</button>'+
     '<button class="btn ikincil" onclick="skSifirla()">Şakulleri temizle</button></div>';
   $('skYapan').addEventListener('input',e=>{ S.yapanlar=e.target.value; skKaydet(); });
-  skCiz(); window.scrollTo(0,0); o.scrollTop=0;
+  skCiz(); window.scrollTo(0,0); o.scrollTop=0; altGeriEkle(o,'skKapat()');
 }
 function skKaydet(){ if(skAcik) LS.set(skAcik.taslakKey,skAcik.S); }
 function skCiz(){
@@ -922,7 +954,7 @@ function hOnizle(){
     return '<tr'+(ana?'':' class="ek"')+'><td>'+vg(x.mesafe)+'</td><td>'+vg(x.genislik)+'</td><td>'+vg(x.derinlik)+'</td><td>'+vg(x.olcuDer)+'</td><td>'+esc(x.devir)+'</td><td>'+vg(x.hizNokta)+'</td><td>'+vg(x.hizSakul)+'</td><td>'+(alan!=null?f(alan,3):'')+'</td><td>'+(akim!=null?f(akim,3):'')+'</td></tr>';
   }).join('');
   let o=$('hOnizPanel'); if(!o){ o=document.createElement('div'); o.id='hOnizPanel'; document.body.appendChild(o); }
-  o.style.cssText='position:fixed;inset:0;z-index:60;background:#e5e7eb;overflow:auto;padding:12px 10px 90px';
+  o.style.cssText='position:fixed;inset:0;z-index:60;background:#e5e7eb;overflow:auto;padding:calc(env(safe-area-inset-top) * 1.6 + 10px) 10px calc(110px + env(safe-area-inset-bottom))';
   o.innerHTML='<style>#hOnizPanel .kagit{background:#fff;border:1px solid #9ca3af;border-radius:4px;padding:12px;margin-bottom:12px;font-size:12.5px;color:#111;box-shadow:0 2px 6px rgba(0,0,0,.12)}'+
     '#hOnizPanel h3{margin:0 0 8px;font-size:14px;text-align:center;border-bottom:2px solid #111;padding-bottom:6px}'+
     '#hOnizPanel table{width:100%;border-collapse:collapse}#hOnizPanel .bilgiT th{text-align:left;font-weight:600;color:#374151;width:44%;padding:3px 4px;border-bottom:1px solid #e5e7eb;vertical-align:top}'+
@@ -940,7 +972,7 @@ function hOnizle(){
       satirlar+'<tr><th colspan="7" style="text-align:right">TOPLAM</th><th>'+f(tA,3)+'</th><th>'+f(tQ,3)+'</th></tr></table></div>'+
       '<div class="bilgi" style="margin-top:6px">Gri satırlar aynı şakulün 2. ölçü noktasıdır. Programda açıldığında aynı rapor ve DEB dosyası çıkar.</div></div>'+
     '<div class="kart"><button class="btn ana" onclick="hOnizKapat();hGonder()">Raporu Gönder</button><button class="btn ikincil" onclick="hOnizKapat()">Forma dön, düzelteyim</button></div>';
-  o.scrollTop=0;
+  o.scrollTop=0; altGeriEkle(o,'hOnizKapat()');
 }
 function hOnizKapat(){ const o=$('hOnizPanel'); if(o) o.remove(); }
 
@@ -1026,14 +1058,51 @@ function egriAc(){
   svg+='</svg>';
   const lej=(r,t)=>'<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><span style="width:10px;height:10px;border-radius:50%;background:'+r+';display:inline-block"></span>'+t+'</span>';
   let o=$('egriPanel'); if(!o){ o=document.createElement('div'); o.id='egriPanel'; document.body.appendChild(o); }
-  o.style.cssText='position:fixed;inset:0;z-index:60;background:#edf2f4;overflow:auto;padding:12px 12px 90px';
+  o.style.cssText='position:fixed;inset:0;z-index:60;background:#edf2f4;overflow:auto;padding:calc(env(safe-area-inset-top) * 1.6 + 10px) 12px calc(110px + env(safe-area-inset-bottom))';
   o.innerHTML='<button class="geri" onclick="egriKapat()">‹ Forma dön</button><div class="kart"><h2>📈 Anahtar eğrisi</h2><div class="bilgi"><b>'+esc(no+' — '+(st.name||''))+'</b> · son 3 yılın AGİ ölçümleri</div>'+svg+
     '<div style="font-size:12.5px;margin-top:6px">'+lej('#2563eb',yil+'')+lej('#93c5fd',(yil-1)+'')+lej('#cbd5e1','daha eski')+lej('#ef4444','şimdiki ölçüm')+(f?lej('#059669','eğri'):'')+'</div>'+
     (f?'<div class="bilgi" style="margin-top:6px">Eğri: Q = '+f.a.toPrecision(3).replace('.',',')+' × (H − '+f.h0.toFixed(1).replace('.',',')+')<sup>'+f.b.toFixed(2).replace('.',',')+'</sup> · uyum R² = '+f.r2.toFixed(2).replace('.',',')+'</div>':'<div class="bilgi" style="margin-top:6px">Eğri için en az 3 farklı eşel ölçümü gerekir.</div>')+
     '</div><div class="kart"><h2 style="font-size:15px">Ölçümler</h2>'+p.slice().reverse().map(x=>'<div style="display:flex;justify-content:space-between;font-size:13.5px;border-bottom:1px solid #e2e8f0;padding:4px 0"><span>'+esc(x[0].split('-').reverse().join('.'))+'</span><span>H '+String(x[1]).replace('.',',')+' cm</span><b>'+x[2].toFixed(3).replace('.',',')+'</b></div>').join('')+'</div>';
-  o.scrollTop=0;
+  o.scrollTop=0; altGeriEkle(o,'egriKapat()');
 }
 function egriKapat(){ const o=$('egriPanel'); if(o) o.remove(); }
+
+// 1.5.4: Bu ay hangi AGİ istasyonu ölçüldü. Kaynak: programdaki AGİ girişleri (eşitlemeyle gelir) + bu telefondan gönderilenler.
+function agiGonderilenEkle(no,tarih,saat,yapanlar,not){
+  if(!no||!/^\d{4}-\d{2}-\d{2}$/.test(String(tarih||''))) return;
+  const sinir=new Date(Date.now()-70*864e5).toISOString().slice(0,10);
+  const l=LS.get('agiGonderilen',[]).filter(x=>x[1]>=sinir); l.push([no,tarih,String(saat||'').slice(0,5),String(yapanlar||'').slice(0,30),String(not||'').slice(0,30)]); LS.set('agiGonderilen',l.slice(-200));
+}
+function agiAyDurum(ym){
+  const d=new Date(); ym=ym||(d.getFullYear()+'-'+p2(d.getMonth()+1));
+  const bul={}, gor=new Set(), ekle=(no,t,saat,yap,not,tel)=>{ if(String(t).slice(0,7)!==ym) return; const im=no+'|'+t+'|'+(saat||''); if(gor.has(im)) return; gor.add(im); (bul[no]||(bul[no]=[])).push({t,saat:saat||'',yap:yap||'',not:not||'',tel}); };
+  const ay=(egri&&egri.ay)||{};
+  Object.keys(ay).forEach(no=>(ay[no]||[]).forEach(x=>ekle(no,x[0],x[1],x[2],x[3],false)));
+  LS.get('agiGonderilen',[]).forEach(x=>ekle(x[0],x[1],x[2],x[3],x[4],true));
+  Object.values(bul).forEach(l=>l.sort((a,b)=>(a.t+a.saat)<(b.t+b.saat)?-1:1));
+  return {ym,bul,ad:AY_ADLARI[+ym.slice(5,7)-1]+' '+ym.slice(0,4)};
+}
+function agiAyAc(filtre){
+  const D=agiAyDurum(), ist=hIstasyonlar(), olc=ist.filter(s=>D.bul[s.no]), yok=ist.filter(s=>!D.bul[s.no]);
+  filtre=filtre||'yok';
+  const goster=filtre==='yok'?yok:filtre==='olc'?olc:ist;
+  const fb=(k,y)=>'<button type="button" onclick="agiAyAc(\''+k+'\')" style="flex:1;border:0;border-radius:10px;padding:10px 4px;font-size:14px;font-weight:800;background:'+(filtre===k?'#b45309':'#e2e8f0')+';color:'+(filtre===k?'#fff':'#334155')+'">'+y+'</button>';
+  const satir=s=>{ const l=D.bul[s.no]||[];
+    return '<div onclick="'+(l.length?'':'agiAySec(\''+esc(s.no)+'\')')+'" style="border-bottom:1px solid #e2e8f0;padding:10px 2px;'+(l.length?'':'cursor:pointer')+'">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b style="font-size:15px">'+esc(s.name)+'</b> <span style="color:#64748b;font-size:13px">'+esc(s.no)+'</span><div style="font-size:12.5px;color:#64748b">'+esc(s.basin)+'</div></div>'+
+      '<div style="font-weight:800;white-space:nowrap;color:'+(l.length?'#15803d':'#b91c1c')+'">'+(l.length?'✓ '+l.length+' kez':'✗ Ölçülmedi')+'</div></div>'+
+      (l.length?'<div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px">'+l.map(x=>'<span style="background:#f1f5f9;border-radius:8px;padding:3px 8px;font-size:13px"><b>'+x.t.slice(8,10)+'.'+x.t.slice(5,7)+'</b>'+(x.saat?' '+esc(x.saat):'')+(x.yap?' · '+esc(x.yap):'')+(x.not?' · <span style="color:#92400e">'+esc(x.not)+'</span>':'')+(x.tel?' · 📱':'')+'</span>').join('')+'</div>':
+       '<div style="font-size:12.5px;color:#0f5c4f;margin-top:3px">Dokunun: bu istasyonu forma seç</div>')+'</div>'; };
+  let o=$('agiAyPanel'); if(!o){ o=document.createElement('div'); o.id='agiAyPanel'; document.body.appendChild(o); }
+  o.style.cssText='position:fixed;inset:0;z-index:60;background:#edf2f4;overflow:auto;padding:calc(env(safe-area-inset-top) * 1.6 + 10px) 12px calc(110px + env(safe-area-inset-bottom))';
+  o.innerHTML='<button class="geri" onclick="agiAyKapat()">‹ Forma dön</button><div class="kart"><h2>📅 '+esc(D.ad)+' — AGİ durumu</h2>'+
+    '<div class="bilgi">'+ist.length+' istasyondan <b style="color:#15803d">'+olc.length+' ölçüldü</b>, <b style="color:#b91c1c">'+yok.length+' ölçülmedi</b>. Bir istasyon ay içinde birden fazla ölçülebilir; her ölçümün tarihi ayrı görünür. 📱 = bu telefondan gönderildi.</div>'+
+    '<div style="display:flex;gap:6px;margin:10px 0">'+fb('yok','✗ Ölçülmeyen ('+yok.length+')')+fb('olc','✓ Ölçülen ('+olc.length+')')+fb('hepsi','Tümü')+'</div>'+
+    (goster.length?goster.map(satir).join(''):'<div class="bilgi">'+(filtre==='yok'?'Bu ay bütün AGİ istasyonları ölçüldü. 👍':'Bu ay henüz AGİ girişi yok.')+'</div>')+'</div>';
+  o.scrollTop=0; altGeriEkle(o,'agiAyKapat()');
+}
+function agiAyKapat(){ const o=$('agiAyPanel'); if(o) o.remove(); }
+function agiAySec(no){ agiAyKapat(); H.istasyonNo=no; hKaydetTaslak(); hidrologAc(); }
 
 // 1.5.4: Aynı tarihte / aynı ayda daha önce girilmiş ölçümler (programdan gelen son aylar + bu telefondan gönderilenler)
 function p2(n){ return String(n).padStart(2,'0'); }
